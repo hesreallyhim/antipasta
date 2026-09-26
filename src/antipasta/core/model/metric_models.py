@@ -8,8 +8,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
-# Constrained type definitions for each metric
-# These serve as the single source of truth for validation rules
+# The range of each metric. The threshold fields in config.py and the generated
+# JSON schema take their bounds from these types; edit the ranges here only.
 
 CyclomaticComplexity = Annotated[
     int, Field(ge=1, le=50, description="Cyclomatic complexity (1-50)")

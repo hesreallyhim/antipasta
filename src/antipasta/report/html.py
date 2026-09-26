@@ -1,69 +1,65 @@
-"""Offline HTML report assembly.
+"""Assemble the single-file HTML report.
 
-``render_report`` inlines everything — CSS, the vendored d3 bundle, the report
-script, and the snapshot data — into a single HTML document with zero network
-references, so the report works from any ``file://`` URL.
+Everything the page needs (CSS, the vendored d3 bundle, the dashboard
+script, and the snapshot data) is inlined so the file renders from any
+``file://`` URL or CI artifact store without a network. See
+docs/html-report.md.
+
+The dashboard script is ``assets/js/*.js`` concatenated in ``_JS_FILES``
+order and wrapped in one strict-mode closure, so the files share a single
+script scope with no modules or build step. Each file holds one concern;
+the order only matters for top-level constants, since function
+declarations hoist across the whole closure.
 """
 
 from __future__ import annotations
 
 from importlib import resources
 import json
-import re
 from typing import Any
 
 _DATA_MARKER = "/*__ANTIPASTA_DATA__*/"
 _CSS_MARKER = "/*__ANTIPASTA_CSS__*/"
 _D3_MARKER = "/*__D3_JS__*/"
 _JS_MARKER = "/*__ANTIPASTA_JS__*/"
-
-_NETWORK_REF = re.compile(r"https?://", re.IGNORECASE)
+_JS_FILES = (
+    "model.js",  # snapshot access, taxonomy, buckets, shared state, helpers
+    "scoring.js",  # gates, pressure, health, severity, grades
+    "treemap.js",  # treemap, color-by legend, file / directory tooltips
+    "depgraph.js",  # dependency graph + main sequence
+    "panels.js",  # hero, KPIs, fix list, category grid, rails, risk
+    "tables.js",  # sortable tables, detail panel, baseline tables
+    "main.js",  # focus mode, theme, boot
+)
 
 
 def _read_asset(*parts: str) -> str:
-    """Read a text asset shipped in ``antipasta/report/assets``."""
     node = resources.files("antipasta.report") / "assets"
     for part in parts:
         node = node / part
     return node.read_text(encoding="utf-8")
 
 
-def _escape_embedded_code(code: str) -> str:
-    """Rewrite ``://`` to the equivalent string escape ``:\\/\\/``.
-
-    Inside JS and JSON string literals ``\\/`` evaluates to ``/``, so runtime
-    values are unchanged, while the emitted document no longer contains any
-    ``http(s)://`` byte sequence (d3 carries XML-namespace constants such as
-    ``http://www.w3.org/2000/svg`` that are not network references but would
-    otherwise trip offline checks).
-    """
-    return code.replace("://", ":\\/\\/")
+def _report_script() -> str:
+    body = "\n".join(_read_asset("js", name) for name in _JS_FILES)
+    return '(() => {\n"use strict";\n' + body + "\n})();"
 
 
 def _encode_snapshot(snapshot: dict[str, Any]) -> str:
-    """Serialize the snapshot for safe embedding in a ``<script>`` element."""
-    data = json.dumps(snapshot, separators=(",", ":"))
-    # "</" could prematurely terminate the script element (e.g. "</script");
-    # "<\\/" is the same string after JSON unescaping.
-    return _escape_embedded_code(data.replace("</", "<\\/"))
+    """Serialize the snapshot for embedding in a ``<script>`` element.
+
+    ``</`` inside the JSON could close the element early (``</script``);
+    ``<\\/`` is the same string once JSON-decoded.
+    """
+    return json.dumps(snapshot, separators=(",", ":")).replace("</", "<\\/")
 
 
 def render_report(snapshot: dict[str, Any]) -> str:
-    """Render the snapshot into a single self-contained offline HTML page.
-
-    Raises:
-        ValueError: if the assembled document unexpectedly contains a network
-            reference; a non-offline report is never emitted.
-    """
-    html = (
+    """Render the snapshot into a self-contained HTML page."""
+    return (
         _read_asset("template.html")
         .replace(_CSS_MARKER, _read_asset("report.css"))
-        .replace(_D3_MARKER, _escape_embedded_code(_read_asset("vendor", "d3.v7.min.js")))
-        .replace(_JS_MARKER, _escape_embedded_code(_read_asset("report.js")))
+        .replace(_D3_MARKER, _read_asset("vendor", "d3.v7.min.js"))
+        .replace(_JS_MARKER, _report_script())
         .replace(_DATA_MARKER, _encode_snapshot(snapshot))
     )
-    if _NETWORK_REF.search(html):
-        raise ValueError(
-            "Rendered report contains a network reference; refusing to emit a non-offline report."
-        )
-    return html

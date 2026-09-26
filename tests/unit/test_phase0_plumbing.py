@@ -1,7 +1,4 @@
-"""Tests for Phase 0 plumbing: fact rows, project reports, derivation stage.
-
-See docs/design/metrics-adoption-plan.md, Phase 0.
-"""
+"""Tests for the derivation plumbing: fact rows, project reports, and the derivation stage."""
 
 from __future__ import annotations
 

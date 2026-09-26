@@ -33,8 +33,32 @@ class TestGenerateConfigCommand:
             assert len(config.languages) == 1
             assert config.languages[0].name == "python"
 
-    def test_non_interactive_overwrites_existing_file(self) -> None:
-        """Test that non-interactive mode overwrites existing files without prompting."""
+    def test_non_interactive_generates_preset_config(self) -> None:
+        """Test non-interactive generation with a materialized preset."""
+        runner = CliRunner()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            output_file = Path(tmpdir) / "readable.yaml"
+
+            result = runner.invoke(
+                generate,
+                ["--non-interactive", "--preset", "readable", "--output", str(output_file)],
+            )
+
+            assert result.exit_code == 0
+            config = AntipastaConfig.from_yaml(output_file)
+            python = config.get_language_config("python")
+            assert config.preset == "readable"
+            assert python is not None
+            assert config.experimental is None  # presets never enable experimental features
+            assert any(metric.type.value == "function_statements" for metric in python.metrics)
+
+            content = output_file.read_text()
+            assert "preset: readable" in content
+            assert "profile: standard" in content
+            assert "experimental:" not in content
+
+    def test_non_interactive_preserves_existing_file(self) -> None:
+        """Non-interactive generation must not discard existing settings."""
         runner = CliRunner()
         with tempfile.TemporaryDirectory() as tmpdir:
             output_file = Path(tmpdir) / "existing-config.yaml"
@@ -42,13 +66,9 @@ class TestGenerateConfigCommand:
 
             result = runner.invoke(generate, ["--non-interactive", "--output", str(output_file)])
 
-            assert result.exit_code == 0
-            assert "✅ Configuration saved to" in result.output
-
-            # Verify file was overwritten
-            content = output_file.read_text()
-            assert "existing content" not in content
-            assert "# antipasta configuration file" in content
+            assert result.exit_code == 1
+            assert "Configuration already exists" in result.output
+            assert output_file.read_text() == "existing content\n"
 
     def test_interactive_mode_with_defaults(self) -> None:
         """Test interactive mode accepting all defaults."""
@@ -63,6 +83,8 @@ class TestGenerateConfigCommand:
                 "50",  # min maintainability index
                 "n",  # no advanced metrics
                 "y",  # include Python
+                "n",  # skip JavaScript
+                "n",  # skip TypeScript
                 "y",  # use gitignore
                 "y",  # use default test patterns
                 "",  # no additional patterns (press Enter to continue)
@@ -95,6 +117,8 @@ class TestGenerateConfigCommand:
                 "15",  # max halstead difficulty
                 "20000",  # max halstead effort
                 "y",  # include Python
+                "n",  # skip JavaScript
+                "n",  # skip TypeScript
                 "n",  # don't use gitignore
                 "n",  # don't use default test patterns
                 "*.pyc",  # first custom pattern
@@ -115,7 +139,7 @@ class TestGenerateConfigCommand:
             assert config.defaults.max_halstead_volume == 2000
             assert config.defaults.max_halstead_difficulty == 15
             assert config.defaults.max_halstead_effort == 20000
-            assert len(config.languages) == 1  # Only Python now, JS coming soon
+            assert len(config.languages) == 1
             assert config.use_gitignore is False
             assert "*.pyc" in config.ignore_patterns
             assert "__pycache__" in config.ignore_patterns
@@ -134,6 +158,8 @@ class TestGenerateConfigCommand:
                 "50",  # min maintainability index
                 "n",  # no advanced metrics
                 "y",  # include Python
+                "n",  # skip JavaScript
+                "n",  # skip TypeScript
                 "y",  # use gitignore
                 "y",  # use default test patterns
                 "",  # no additional patterns
@@ -164,6 +190,8 @@ class TestGenerateConfigCommand:
                 "50",  # min maintainability index
                 "n",  # no advanced metrics
                 "y",  # include Python
+                "n",  # skip JavaScript
+                "n",  # skip TypeScript
                 "y",  # use gitignore
                 "y",  # use default test patterns
                 "",  # no additional patterns
@@ -181,14 +209,17 @@ class TestGenerateConfigCommand:
             assert "# antipasta configuration file" in content
 
     def test_default_output_path(self) -> None:
-        """Test that default output path is .antipasta.yaml."""
+        """Generate in the user config directory without creating project config."""
         runner = CliRunner()
         with runner.isolated_filesystem():
-            result = runner.invoke(generate, ["--non-interactive"])
+            user_dir = Path.cwd() / "user-config"
+            result = runner.invoke(
+                generate, ["--non-interactive"], env={"XDG_CONFIG_HOME": str(user_dir)}
+            )
 
             assert result.exit_code == 0
-            assert Path(".antipasta.yaml").exists()
-            assert "✅ Configuration saved to .antipasta.yaml" in result.output
+            assert (user_dir / "antipasta" / "config.yaml").exists()
+            assert not Path(".antipasta.yaml").exists()
 
     def test_generated_config_has_helpful_comments(self) -> None:
         """Test that generated config includes helpful comments."""
@@ -209,20 +240,20 @@ class TestGenerateConfigCommand:
             assert "# Files and patterns to ignore during analysis" in content
             assert "# Whether to use .gitignore file for excluding files" in content
 
-    def test_javascript_coming_soon_message(self) -> None:
-        """Test that JavaScript/TypeScript shows 'coming soon' message."""
+    def test_javascript_typescript_can_be_selected(self) -> None:
+        """Test JavaScript and TypeScript language config selection."""
         runner = CliRunner()
         with tempfile.TemporaryDirectory() as tmpdir:
             output_file = Path(tmpdir) / "config.yaml"
 
-            # Try to configure without Python (to see JS message clearly)
             user_input = "\n".join([
                 "10",  # max cyclomatic complexity
                 "15",  # max cognitive complexity
                 "50",  # min maintainability index
                 "n",  # no advanced metrics
-                "y",  # yes Python (at least one language needed)
-                # No JavaScript prompt anymore - just shows "coming soon"
+                "y",  # include Python
+                "y",  # include JavaScript
+                "y",  # include TypeScript
                 "y",  # use gitignore
                 "y",  # use default test patterns
                 "",  # no additional patterns
@@ -231,12 +262,13 @@ class TestGenerateConfigCommand:
             result = runner.invoke(generate, ["--output", str(output_file)], input=user_input)
 
             assert result.exit_code == 0
-            assert "JavaScript/TypeScript (coming soon)" in result.output
 
-            # Verify only Python is configured
             config = AntipastaConfig.from_yaml(output_file)
-            assert len(config.languages) == 1
-            assert config.languages[0].name == "python"
+            assert [language.name for language in config.languages] == [
+                "python",
+                "javascript",
+                "typescript",
+            ]
 
     def test_permission_error_handling(self) -> None:
         """Test that permission errors are handled gracefully."""
@@ -265,6 +297,8 @@ class TestGenerateConfigCommand:
                 "50",  # Valid maintainability
                 "n",  # No advanced metrics
                 "y",  # Include Python
+                "n",  # skip JavaScript
+                "n",  # skip TypeScript
                 "y",  # Use gitignore
                 "y",  # Use default test patterns
                 "",  # No additional patterns
@@ -290,9 +324,10 @@ class TestGenerateConfigCommand:
                 "15",
                 "50",
                 "n",
-                "y",
-                "n",
-                "y",
+                "y",  # Include Python
+                "n",  # skip JavaScript
+                "n",  # skip TypeScript
+                "y",  # Use gitignore
                 "y",  # Use default test patterns
                 "",  # No additional patterns
             ])
@@ -322,6 +357,8 @@ class TestGenerateConfigCommand:
                 "-5000",  # Invalid: negative effort
                 "10000",  # Valid effort
                 "y",  # Include Python
+                "n",  # skip JavaScript
+                "n",  # skip TypeScript
                 "y",  # Use gitignore
                 "y",  # Use default test patterns
                 "",  # No additional patterns

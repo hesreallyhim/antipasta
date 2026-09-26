@@ -1,9 +1,6 @@
 """Aggregator for collecting and processing metrics across files.
 
-Metric collection is a pure function of file content, so it fans out across a
-process pool for large file sets (Python 3.11: processes, not threads — the
-parsers are CPU-bound and hold the GIL). Violation checking is cheap and
-config-dependent, so it always runs in the parent after collection.
+See docs/architecture.md for the collection pipeline and the process pool.
 """
 
 from __future__ import annotations
@@ -15,13 +12,19 @@ from typing import Any, cast
 
 from antipasta.core.model.config import (
     AntipastaConfig,
-    ComparisonOperator,
     LanguageConfig,
     MetricConfig,
 )
 from antipasta.core.model.derivation import AnalysisResult, DerivationInput, Deriver
 from antipasta.core.model.detector import Language, LanguageDetector
-from antipasta.core.model.metrics import FactRow, FileMetrics, MetricResult, MetricType
+from antipasta.core.model.gates import default_language_config
+from antipasta.core.model.metrics import (
+    EXPERIMENTAL_METRICS,
+    FactRow,
+    FileMetrics,
+    MetricResult,
+    MetricType,
+)
 from antipasta.core.model.violations import (
     FileReport,
     ProjectReport,
@@ -32,9 +35,12 @@ from antipasta.core.model.violations import (
 from antipasta.core.store.cache import MetricsCache
 from antipasta.runners.base import BaseRunner
 from antipasta.runners.javascript.lizard_runner import LizardRunner
+from antipasta.runners.javascript.structural import (
+    StructuralRunner as JavaScriptStructuralRunner,
+)
 from antipasta.runners.python.complexipy_runner import ComplexipyRunner
-from antipasta.runners.python.house_style import HouseStyleRunner
 from antipasta.runners.python.radon import RadonRunner
+from antipasta.runners.python.structural import StructuralRunner
 
 # Below this many files a process pool costs more in spawn overhead (~0.5s on
 # macOS spawn semantics) than it saves; stay sequential.
@@ -45,10 +51,11 @@ def _build_runners() -> dict[Language, list[BaseRunner]]:
     """Construct the language → runners table (JS and TS share one lizard
     instance; its availability check is cached)."""
     lizard_runner = LizardRunner()
+    javascript_structural = JavaScriptStructuralRunner()
     return {
-        Language.PYTHON: [RadonRunner(), ComplexipyRunner(), HouseStyleRunner()],
-        Language.JAVASCRIPT: [lizard_runner],
-        Language.TYPESCRIPT: [lizard_runner],
+        Language.PYTHON: [RadonRunner(), ComplexipyRunner(), StructuralRunner()],
+        Language.JAVASCRIPT: [lizard_runner, javascript_structural],
+        Language.TYPESCRIPT: [lizard_runner, javascript_structural],
     }
 
 
@@ -89,22 +96,39 @@ def _collect_file_metrics(
     return all_metrics, all_facts, errors
 
 
-def _default_derivers() -> list[Deriver]:
-    """Derivers registered when the caller doesn't supply an explicit list."""
+def _default_derivers(config: AntipastaConfig) -> list[Deriver]:
+    """Derivers registered when the caller doesn't supply an explicit list.
+
+    Experimental derivers join only when their feature is enabled, so the
+    default path never pays for them (the narrative lexicon alone is a
+    600 KB wordlist).
+    """
     from antipasta.core.derive.class_registry import derive_class_registry
     from antipasta.core.derive.duplication import derive_duplication
     from antipasta.core.derive.import_graph import derive_import_graph
-    from antipasta.core.derive.narrative import derive_narrative
     from antipasta.core.derive.tree_shape import derive_layering, derive_tree_shape
 
-    return [
+    derivers: list[Deriver] = [
         derive_tree_shape,
         derive_layering,
         derive_class_registry,
         derive_import_graph,
-        derive_narrative,
         derive_duplication,
     ]
+    if config.experimental_enabled("narrative"):
+        from antipasta.experimental.narrative import derive_narrative
+
+        derivers.append(derive_narrative)
+    return derivers
+
+
+def _experimental_filter(config: AntipastaConfig) -> frozenset[MetricType]:
+    """Metric types to drop from per-file rows (disabled experimental features)."""
+    dropped: set[MetricType] = set()
+    for feature, types in EXPERIMENTAL_METRICS.items():
+        if not config.experimental_enabled(feature):
+            dropped.update(types)
+    return frozenset(dropped)
 
 
 def _resolve_jobs(requested: int | None, task_count: int) -> int:
@@ -148,14 +172,15 @@ class MetricAggregator:
             cache: Metric cache (default: a content-addressed store under the
                 user cache dir; see core.cache for locations and kill switches)
             derivers: Whole-program derivation functions run after per-file
-                collection (default: none registered in Phase 0; see
-                docs/design/metrics-adoption-plan.md)
+                collection (default: the built-in derivers, with experimental
+                ones joining only when their feature is enabled)
         """
         self.config = config
         self.cache = cache if cache is not None else MetricsCache()
         self.derivers: list[Deriver] = (
-            list(derivers) if derivers is not None else _default_derivers()
+            list(derivers) if derivers is not None else _default_derivers(config)
         )
+        self._dropped_experimental = _experimental_filter(config)
         self.detector = LanguageDetector(ignore_patterns=config.ignore_patterns)
 
         # Load .gitignore patterns if enabled
@@ -228,30 +253,33 @@ class MetricAggregator:
                 self._finalize_report(file_path, language, metrics, errors, lang_config.metrics)
             )
 
-        return AnalysisResult(
-            file_reports=file_reports,
-            project_reports=self._derive(file_reports, facts_by_file, root),
-        )
-
-    def _derive(
-        self,
-        file_reports: list[FileReport],
-        facts_by_file: dict[Path, list[FactRow]],
-        root: Path | None,
-    ) -> list[ProjectReport]:
-        """Run every registered deriver over the collected facts."""
         if not self.derivers:
-            return []
+            return AnalysisResult(file_reports=file_reports)
         derivation_input = DerivationInput(
             file_reports=file_reports,
             facts_by_file=facts_by_file,
             root=(root or Path.cwd()).resolve(),
             config=self.config,
         )
+        return AnalysisResult(
+            file_reports=file_reports,
+            project_reports=self._derive(derivation_input),
+            import_graph=self._import_graph(derivation_input),
+        )
+
+    def _derive(self, derivation_input: DerivationInput) -> list[ProjectReport]:
+        """Run every registered deriver over the collected facts."""
         project_reports: list[ProjectReport] = []
         for deriver in self.derivers:
             project_reports.extend(deriver(derivation_input))
         return project_reports
+
+    @staticmethod
+    def _import_graph(derivation_input: DerivationInput) -> dict[str, object]:
+        """Module dependency graph payload for the report's SOLID view."""
+        from antipasta.core.derive.import_graph import build_import_graph_payload
+
+        return build_import_graph_payload(derivation_input)
 
     def _collect_with_cache(
         self, work: list[tuple[Path, Language, LanguageConfig]], jobs: int | None
@@ -315,6 +343,7 @@ class MetricAggregator:
         metric_configs: list[MetricConfig],
     ) -> FileReport:
         """Combine collected metrics with config-derived violations."""
+        all_metrics = self._apply_experimental_policy(all_metrics)
         # Only report errors if no metrics were collected
         error = None
         if errors and not all_metrics:
@@ -339,6 +368,22 @@ class MetricAggregator:
             error=error,
         )
 
+    def _apply_experimental_policy(self, rows: list[MetricResult]) -> list[MetricResult]:
+        """Drop rows of disabled experimental features; label the enabled ones.
+
+        Runners compute these rows unconditionally so cached entries stay a
+        pure function of file content; the policy is applied on the way out.
+        """
+        kept: list[MetricResult] = []
+        experimental_types = frozenset().union(*EXPERIMENTAL_METRICS.values())
+        for row in rows:
+            if row.metric_type in self._dropped_experimental:
+                continue
+            if row.metric_type in experimental_types:
+                row.details = {**(row.details or {}), "experimental": True}
+            kept.append(row)
+        return kept
+
     def _check_violations(
         self, file_metrics: FileMetrics, metric_configs: list[MetricConfig]
     ) -> list[Violation]:
@@ -361,6 +406,9 @@ class MetricAggregator:
             if metric.metric_type not in config_map:
                 continue
 
+            if not config_map[metric.metric_type].enabled:
+                continue
+
             # Skip informational per-function rows (see _PER_FUNCTION_INFORMATIONAL)
             if (
                 metric.function_name is not None
@@ -376,67 +424,8 @@ class MetricAggregator:
         return violations
 
     def _create_default_language_config(self, language: Language) -> LanguageConfig:
-        """Create default language configuration using defaults.
-
-        Args:
-            language: Language to create config for
-
-        Returns:
-            Language configuration with default metrics
-        """
-        from antipasta.core.model.config import LanguageConfig
-
-        # Map default values to metric configs
-        default_metrics = []
-
-        if language == Language.PYTHON:
-            default_metrics = [
-                MetricConfig(
-                    type=MetricType.CYCLOMATIC_COMPLEXITY,
-                    threshold=self.config.defaults.max_cyclomatic_complexity,
-                    comparison=ComparisonOperator.LE,
-                ),
-                MetricConfig(
-                    type=MetricType.MAINTAINABILITY_INDEX,
-                    threshold=self.config.defaults.min_maintainability_index,
-                    comparison=ComparisonOperator.GE,
-                ),
-                MetricConfig(
-                    type=MetricType.HALSTEAD_VOLUME,
-                    threshold=self.config.defaults.max_halstead_volume,
-                    comparison=ComparisonOperator.LE,
-                ),
-                MetricConfig(
-                    type=MetricType.HALSTEAD_DIFFICULTY,
-                    threshold=self.config.defaults.max_halstead_difficulty,
-                    comparison=ComparisonOperator.LE,
-                ),
-                MetricConfig(
-                    type=MetricType.HALSTEAD_EFFORT,
-                    threshold=self.config.defaults.max_halstead_effort,
-                    comparison=ComparisonOperator.LE,
-                ),
-                MetricConfig(
-                    type=MetricType.COGNITIVE_COMPLEXITY,
-                    threshold=self.config.defaults.max_cognitive_complexity,
-                    comparison=ComparisonOperator.LE,
-                ),
-            ]
-        elif language in (Language.JAVASCRIPT, Language.TYPESCRIPT):
-            # lizard produces cyclomatic complexity only; enabling other
-            # metric thresholds here would silently never fire.
-            default_metrics = [
-                MetricConfig(
-                    type=MetricType.CYCLOMATIC_COMPLEXITY,
-                    threshold=self.config.defaults.max_cyclomatic_complexity,
-                    comparison=ComparisonOperator.LE,
-                ),
-            ]
-
-        return LanguageConfig(
-            name=language.value,
-            metrics=default_metrics,
-        )
+        """Built-in gates for a language with no configured entry."""
+        return default_language_config(self.config, language)
 
     def generate_summary(self, reports: list[FileReport]) -> dict[str, Any]:
         """Generate a summary of all reports (delegates to the pure model fn)."""

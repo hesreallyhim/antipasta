@@ -17,12 +17,8 @@ class LizardRunner(BaseRunner):
     per-function cyclomatic complexity and NLOC.  Metrics it cannot compute
     (cognitive complexity, Halstead, maintainability index) are simply not
     emitted; every row carries ``details["analyzer"] = "lizard"`` so
-    cross-language complexity numbers stay honestly labeled.
+    the analyzer behind each number is recorded.
     """
-
-    def __init__(self) -> None:
-        """Initialize the lizard runner."""
-        self._available: bool | None = None
 
     @property
     def supported_metrics(self) -> list[str]:
@@ -35,14 +31,7 @@ class LizardRunner(BaseRunner):
 
     def is_available(self) -> bool:
         """Check if lizard is available."""
-        if self._available is None:
-            try:
-                import lizard  # noqa: F401
-
-                self._available = True
-            except ImportError:
-                self._available = False
-        return self._available
+        return self._probe_module("lizard")
 
     def analyze(self, file_path: Path, content: str | None = None) -> FileMetrics:
         """Analyze a JavaScript/TypeScript file using lizard.
@@ -64,16 +53,10 @@ class LizardRunner(BaseRunner):
                 error="lizard is not installed. Install with: pip install lizard",
             )
 
-        if content is None:
-            try:
-                content = file_path.read_text()
-            except Exception as e:
-                return FileMetrics(
-                    file_path=file_path,
-                    language=language,
-                    metrics=[],
-                    error=f"Failed to read file: {e}",
-                )
+        loaded = self._load_content(file_path, content, language)
+        if isinstance(loaded, FileMetrics):
+            return loaded
+        content = loaded
 
         import lizard
 

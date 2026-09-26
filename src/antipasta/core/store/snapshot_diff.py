@@ -1,19 +1,8 @@
 """Pure diff logic between two report snapshots.
 
-``diff`` compares a baseline ("old") snapshot against a current ("new") one —
-both in the ``schema_version`` 1 layout produced by
-:mod:`antipasta.core.store.snapshot` — and returns a typed
-:class:`~antipasta.core.store.snapshot_diff_types.SnapshotDiff`.
-
-Design constraints:
-
-* **Pure**: no I/O.  Schema drift (a differing ``schema_version``) is recorded
-  in ``SnapshotDiff.warnings``; the CLI decides where to print it.
-* **Tolerant**: every snapshot key is read with defaults, non-numeric metric
-  values are skipped, and entries missing a ``path`` are ignored, so a
-  best-effort diff is produced even across schema drift.
-* **Direction-aware**: for metrics where higher is better (maintainability
-  index) a *negative* delta is the regression.
+``diff`` compares a baseline snapshot against a current one and returns a
+:class:`~antipasta.core.store.snapshot_diff_types.SnapshotDiff`. See
+docs/report-formats.md for the constraints.
 """
 
 from __future__ import annotations

@@ -1,22 +1,6 @@
-"""Import-graph deriver: the dependency half of the SOLID suite.
+"""Import-graph deriver: coupling, instability, cycles, stable-dependencies violations.
 
-Builds the module dependency graph from the raw import facts (extraction
-stays path-independent; all resolution happens here, where the module table
-is known) and derives Robert Martin's coupling metrics per module — efferent
-and afferent coupling, instability — plus dependency cycles via an iterative
-strongly-connected-components pass, stable-dependencies violations, and
-package-level rollups.
-
-Resolution is a documented approximation (labeled where it matters): targets
-are matched longest-prefix-first against the analyzed module set, with
-leading-package stripping so a src-layout analysis root (``-d src/pkg``)
-still matches absolute imports (``pkg.core.x`` → ``core.x``). Imports that
-resolve outside the analyzed set are external: they count toward nothing
-here (external coupling is a Phase 4 concern).
-
-Gating is opt-in like everything else: rows are informational until an
-``import_graph`` config block exists; with one, cycles violate (the Acyclic
-Dependencies Principle) and stable-dependencies violations gate on count.
+See docs/metrics-design.md for the resolution approximation and the gating policy.
 """
 
 from __future__ import annotations
@@ -24,6 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from antipasta.core.derive.paths import module_name
 from antipasta.core.model.config import ImportGraphConfig
 from antipasta.core.model.derivation import DerivationInput
 from antipasta.core.model.metrics import FactRow, MetricResult, MetricType
@@ -36,13 +21,13 @@ _SDP_TOLERANCE = 0.2
 
 def derive_import_graph(derivation_input: DerivationInput) -> list[ProjectReport]:
     """Module coupling rows, cycle reports, and package rollups."""
-    graph = _build_graph(derivation_input)
+    graph, deferred = _build_graphs(derivation_input)
     if not graph:
         return []
     config = derivation_input.config.import_graph
     abstractness_by_module = _abstractness_by_module(derivation_input)
     return [
-        *_module_reports(graph, config, abstractness_by_module),
+        *_module_reports(graph, deferred, config, abstractness_by_module),
         *_cycle_reports(graph, config),
         *_package_reports(graph),
     ]
@@ -51,7 +36,7 @@ def derive_import_graph(derivation_input: DerivationInput) -> list[ProjectReport
 def _abstractness_by_module(derivation_input: DerivationInput) -> dict[str, float | None]:
     values: dict[str, float | None] = {}
     for file_path, facts in derivation_input.facts_by_file.items():
-        module = _module_name(file_path, derivation_input.root)
+        module = module_name(file_path, derivation_input.root)
         if module is not None:
             values[module] = module_abstractness(facts)
     return values
@@ -65,25 +50,81 @@ def build_module_graph(derivation_input: DerivationInput) -> dict[str, set[str]]
     return _build_graph(derivation_input)
 
 
+def build_import_graph_payload(derivation_input: DerivationInput) -> dict[str, Any]:
+    """A JSON-serializable dependency graph for the HTML report's SOLID view.
+
+    Returns ``{"modules": {name: {"sloc", "files"}}, "edges": [[src, tgt], ...]}``.
+    Node ids are dotted module names matching the ``project`` block's coupling
+    subjects, so the renderer can join edges to per-module instability etc.
+    """
+    graph = _build_graph(derivation_input)
+    sloc: dict[str, float] = dict.fromkeys(graph, 0.0)
+    files: dict[str, int] = dict.fromkeys(graph, 0)
+    for report in derivation_input.file_reports:
+        module = module_name(report.file_path, derivation_input.root)
+        if module is None or module not in graph:
+            continue
+        sloc[module] += _report_sloc(report)
+        files[module] += 1
+    modules = {name: {"sloc": sloc[name], "files": files[name]} for name in graph}
+    edges = [[source, target] for source, targets in graph.items() for target in sorted(targets)]
+    return {"modules": modules, "edges": edges}
+
+
+def _report_sloc(report: Any) -> float:
+    """A file report's source-lines-of-code (file-level row), or 0.0."""
+    for metric in report.metrics:
+        if metric.function_name is None and metric.metric_type == MetricType.SOURCE_LINES_OF_CODE:
+            return float(metric.value)
+    return 0.0
+
+
 def _build_graph(derivation_input: DerivationInput) -> dict[str, set[str]]:
-    """module → set of analyzed modules it imports (self-edges dropped)."""
+    """module → set of analyzed modules it imports at import time."""
+    return _build_graphs(derivation_input)[0]
+
+
+def _build_graphs(
+    derivation_input: DerivationInput,
+) -> tuple[dict[str, set[str]], dict[str, set[str]]]:
+    """(import-time graph, deferred-import graph); self-edges dropped."""
+    root = derivation_input.root
+    module_of = _module_table(derivation_input)
+    known = set(module_of.values())
+    resolver = _Resolver(known, root.name, root_is_package=(root / "__init__.py").exists())
+    graph: dict[str, set[str]] = {module: set() for module in known}
+    deferred: dict[str, set[str]] = {module: set() for module in known}
+    for file_path, facts in derivation_input.facts_by_file.items():
+        source = module_of.get(file_path)
+        if source is not None:
+            _add_import_edges(source, facts, resolver, graph, deferred)
+    return graph, deferred
+
+
+def _module_table(derivation_input: DerivationInput) -> dict[Path, str]:
     root = derivation_input.root
     module_of: dict[Path, str] = {}
     for file_path in derivation_input.facts_by_file:
-        module = _module_name(file_path, root)
+        module = module_name(file_path, root)
         if module is not None:
             module_of[file_path] = module
+    return module_of
 
-    known = set(module_of.values())
-    graph: dict[str, set[str]] = {module: set() for module in known}
-    for file_path, facts in derivation_input.facts_by_file.items():
-        source = module_of.get(file_path)
-        if source is None:
+
+def _add_import_edges(
+    source: str,
+    facts: list[FactRow],
+    resolver: _Resolver,
+    graph: dict[str, set[str]],
+    deferred: dict[str, set[str]],
+) -> None:
+    for fact in facts:
+        if fact.kind != "import":
             continue
-        for target in _resolved_targets(facts, source, known, root.name):
+        bucket = graph if fact.payload.get("scope", "module") == "module" else deferred
+        for target in resolver.targets(fact.payload, source):
             if target != source and not _is_ancestor_edge(source, target):
-                graph[source].add(target)
-    return graph
+                bucket[source].add(target)
 
 
 def _is_ancestor_edge(source: str, target: str) -> bool:
@@ -99,28 +140,61 @@ def _is_ancestor_edge(source: str, target: str) -> bool:
     return source.startswith(target + ".")
 
 
-def _module_name(file_path: Path, root: Path) -> str | None:
-    try:
-        relative = file_path.resolve().relative_to(root)
-    except ValueError:
-        return None
-    parts = relative.with_suffix("").parts
-    if parts and parts[-1] == "__init__":
-        parts = parts[:-1]
-    return ".".join(parts) if parts else None
+class _Resolver:
+    """Resolve raw import payloads against the analyzed module set."""
+
+    def __init__(self, known: set[str], root_package: str, *, root_is_package: bool) -> None:
+        self.known = known
+        self.root_package = root_package
+        self.root_is_package = root_is_package
+
+    def targets(self, payload: dict[str, Any], source: str) -> set[str]:
+        level = payload["level"]
+        prefix = _import_prefix(payload["module"], level, source)
+        return self._resolve_statement(prefix, payload["names"], absolute=level == 0)
+
+    def _resolve_statement(self, prefix: str, names: list[str], *, absolute: bool) -> set[str]:
+        """`from X import name`: name may be a submodule (X.name) or a symbol
+        defined in X — the specific submodule wins; the package is only the
+        fallback when the submodule doesn't exist."""
+        if not names:
+            resolved = self._match(prefix, absolute) if prefix else None
+            return {resolved} if resolved else set()
+        targets: set[str] = set()
+        for name in names:
+            candidate = f"{prefix}.{name}" if prefix else name
+            resolved = self._match(candidate, absolute)
+            if resolved is None and prefix:
+                resolved = self._match(prefix, absolute)
+            if resolved is not None:
+                targets.add(resolved)
+        return targets
+
+    def _match(self, candidate: str, absolute: bool) -> str | None:
+        parts = candidate.split(".")
+        if absolute and self.root_is_package:
+            # Inside a package root, an absolute import is internal only when
+            # it names the package itself; ``import json`` never means
+            # ``pkg/json.py``.
+            if parts[0] != self.root_package:
+                return None
+            return _longest_known_prefix(parts[1:], self.known)
+        if absolute and parts[0] == self.root_package:
+            # src-layout root: ``pkg.core.x`` and ``core.x`` both address the
+            # analyzed set. The stripped form wins only when the unstripped
+            # one is unknown, so an analyzed module literally named like the
+            # root still resolves.
+            direct = _longest_known_prefix(parts, self.known)
+            return direct if direct is not None else _longest_known_prefix(parts[1:], self.known)
+        return _longest_known_prefix(parts, self.known)
 
 
-def _resolved_targets(
-    facts: list[FactRow], source: str, known: set[str], root_package: str
-) -> set[str]:
-    targets: set[str] = set()
-    for fact in facts:
-        if fact.kind != "import":
-            continue
-        payload = fact.payload
-        prefix = _import_prefix(payload["module"], payload["level"], source)
-        targets.update(_resolve_statement(prefix, payload["names"], known, root_package))
-    return targets
+def _longest_known_prefix(parts: list[str], known: set[str]) -> str | None:
+    for end in range(len(parts), 0, -1):
+        name = ".".join(parts[:end])
+        if name in known:
+            return name
+    return None
 
 
 def _import_prefix(module: str, level: int, source: str) -> str:
@@ -131,51 +205,12 @@ def _import_prefix(module: str, level: int, source: str) -> str:
     return ".".join([*base_parts, module]) if module else ".".join(base_parts)
 
 
-def _resolve_statement(
-    prefix: str, names: list[str], known: set[str], root_package: str
-) -> set[str]:
-    """Resolve one import statement against the analyzed module set.
-
-    `from X import name`: name may be a submodule (X.name) or a symbol
-    defined in X — the specific submodule wins; the package is only the
-    fallback when the submodule doesn't exist.
-    """
-    if not names:
-        resolved = _match_known(prefix, known, root_package) if prefix else None
-        return {resolved} if resolved else set()
-    targets: set[str] = set()
-    for name in names:
-        candidate = f"{prefix}.{name}" if prefix else name
-        resolved = _match_known(candidate, known, root_package)
-        if resolved is None and prefix:
-            resolved = _match_known(prefix, known, root_package)
-        if resolved is not None:
-            targets.add(resolved)
-    return targets
-
-
-def _match_known(candidate: str, known: set[str], root_package: str) -> str | None:
-    """Longest-prefix match; leading segments strip ONLY when they name the
-    analyzed root package (src-layout absolute imports). Stripping arbitrary
-    heads once resolved ``pydry.engine`` to this project's ``engine`` module —
-    a false edge the layering check caught after the core split."""
-    parts = candidate.split(".")
-    for strip in range(len(parts)):
-        if strip > 0 and parts[strip - 1] != root_package:
-            break
-        remaining = parts[strip:]
-        for end in range(len(remaining), 0, -1):
-            name = ".".join(remaining[:end])
-            if name in known:
-                return name
-    return None
-
-
 # ── module metrics ──────────────────────────────────────────────────────────
 
 
 def _module_reports(
     graph: dict[str, set[str]],
+    deferred: dict[str, set[str]],
     config: ImportGraphConfig | None,
     abstractness_by_module: dict[str, float | None],
 ) -> list[ProjectReport]:
@@ -186,6 +221,7 @@ def _module_reports(
         rows = _coupling_rows(module, graph, afferent, instability)
         sdp_row = rows[-1]
         rows.extend(_main_sequence_rows(module, graph, instability, abstractness_by_module))
+        rows.append(_deferred_row(module, deferred[module]))
         violations = _sdp_violations(sdp_row, config)
         reports.append(ProjectReport(subject=module, metrics=rows, violations=violations))
     return reports
@@ -253,23 +289,36 @@ def _coupling_rows(
     instability: dict[str, float],
 ) -> list[MetricResult]:
     subject_path = Path(module.replace(".", "/") + ".py")
-    sdp_count = sum(
-        1 for target in graph[module] if instability[target] - instability[module] > _SDP_TOLERANCE
+    less_stable = sorted(
+        target
+        for target in graph[module]
+        if instability[target] - instability[module] > _SDP_TOLERANCE
     )
+    sdp_details: dict[str, Any] = {"tolerance": _SDP_TOLERANCE}
+    if less_stable:
+        sdp_details["targets"] = less_stable
     values = [
         (MetricType.EFFERENT_COUPLING, float(len(graph[module])), None),
         (MetricType.AFFERENT_COUPLING, float(afferent[module]), None),
         (MetricType.INSTABILITY, round(instability[module], 4), None),
-        (
-            MetricType.STABLE_DEPENDENCIES_VIOLATIONS,
-            float(sdp_count),
-            {"tolerance": _SDP_TOLERANCE},
-        ),
+        (MetricType.STABLE_DEPENDENCIES_VIOLATIONS, float(len(less_stable)), sdp_details),
     ]
     return [
         MetricResult(file_path=subject_path, metric_type=metric_type, value=value, details=details)
         for metric_type, value, details in values
     ]
+
+
+def _deferred_row(module: str, targets: set[str]) -> MetricResult:
+    """Analyzed modules imported only inside functions or ``TYPE_CHECKING``
+    blocks: not dependency edges, but each one is usually a cycle someone
+    broke by hand."""
+    return MetricResult(
+        file_path=Path(module.replace(".", "/") + ".py"),
+        metric_type=MetricType.DEFERRED_IMPORTS,
+        value=float(len(targets)),
+        details={"targets": sorted(targets)[:10]} if targets else None,
+    )
 
 
 def _sdp_violations(sdp_row: MetricResult, config: ImportGraphConfig | None) -> list[Violation]:
@@ -415,27 +464,70 @@ def _package_of(module: str) -> str:
 _ABSTRACT_BASE_MARKERS = ("ABC", "Protocol")
 _ABSTRACT_METACLASS_MARKER = "ABCMeta"
 _ABSTRACT_METHOD_MARKER = "abstractmethod"
+_ABSTRACT_CLASS_DECORATORS = ("abstract",)
+_ABSTRACT_STUB_KINDS = frozenset({"not_implemented", "ellipsis"})
 
 
 def module_abstractness(facts: list[FactRow]) -> float | None:
-    """Abstract-class ratio for one module; None when it has no classes."""
-    class_payloads = [fact.payload for fact in facts if fact.kind == "class"]
-    if not class_payloads:
+    """Abstract-class ratio over a module's behavioral classes; None when it
+    has none.
+
+    Data carriers (exception hierarchies, enums, named tuples, dataclasses:
+    classes with no concrete non-dunder method) are neither abstractions nor
+    implementations in Martin's sense, so they do not count. Without this
+    rule every ``exceptions`` module lands in the pain corner.
+    """
+    behavioral = [
+        fact.payload
+        for fact in facts
+        if fact.kind == "class" and (_is_abstract(fact.payload) or _has_behavior(fact.payload))
+    ]
+    if not behavioral:
         return None
-    abstract = sum(1 for payload in class_payloads if _is_abstract(payload))
-    return abstract / len(class_payloads)
+    abstract = sum(1 for payload in behavioral if _is_abstract(payload))
+    return abstract / len(behavioral)
+
+
+def _has_behavior(payload: dict[str, Any]) -> bool:
+    """At least one concrete method that is not protocol plumbing."""
+    return any(
+        method.get("stub") is None
+        and not (method["name"].startswith("__") and method["name"].endswith("__"))
+        for method in payload["methods"]
+    )
 
 
 def _is_abstract(payload: dict[str, Any]) -> bool:
+    return _declared_abstract(payload) or _has_abstract_methods(payload["methods"])
+
+
+def _declared_abstract(payload: dict[str, Any]) -> bool:
+    """abc/Protocol bases, an abstract class decorator, or an ABCMeta keyword."""
     if any(_base_is_abstract(base) for base in payload["bases"]):
         return True
-    if any(_ABSTRACT_METACLASS_MARKER in keyword for keyword in payload.get("keywords", [])):
+    if any(
+        any(marker in decorator for marker in _ABSTRACT_CLASS_DECORATORS)
+        for decorator in payload.get("decorators", [])
+    ):
         return True
-    return any(
+    return any(_ABSTRACT_METACLASS_MARKER in keyword for keyword in payload.get("keywords", []))
+
+
+def _has_abstract_methods(methods: list[dict[str, Any]]) -> bool:
+    """An abstractmethod, or Python's other conventions: a method that only
+    raises NotImplementedError (or is ``...``) declares an abstract slot, and
+    a class whose every method is a no-op stub is an interface (asyncio's
+    BaseProtocol)."""
+    if any(
         _ABSTRACT_METHOD_MARKER in decorator
-        for method in payload["methods"]
+        for method in methods
         for decorator in method.get("decorators", [])
-    )
+    ):
+        return True
+    stubs = [method.get("stub") for method in methods]
+    if any(stub in _ABSTRACT_STUB_KINDS for stub in stubs):
+        return True
+    return bool(methods) and all(stub is not None for stub in stubs)
 
 
 def _base_is_abstract(base: str) -> bool:

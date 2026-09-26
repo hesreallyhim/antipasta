@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-import re
 from typing import Any
 
 from click.testing import CliRunner, Result
@@ -32,15 +31,15 @@ BRANCHY_SOURCE = (
 
 
 def _run(args: list[str], cwd: Path) -> Result:
-    """Invoke the report command against a missing config (defaults)."""
+    """Invoke with explicit HTML unless the test requests another format."""
     runner = CliRunner()
-    return runner.invoke(report, [*args, "-c", str(cwd / "missing.yaml")])
+    return runner.invoke(report, ["--format", "html", *args])
 
 
 def _write_baseline(directory: Path, baseline_path: Path, source: str = SIMPLE_SOURCE) -> None:
     """Analyze `source` in `directory` and save the JSON snapshot."""
     (directory / "sample.py").write_text(source)
-    result = _run(["-d", str(directory), "--format", "json", "-o", str(baseline_path)], directory)
+    result = _run([str(directory), "--format", "json", "-o", str(baseline_path)], directory)
     assert result.exit_code == 0, result.output
 
 
@@ -56,7 +55,6 @@ class TestBaselineOption:
 
         result = _run(
             [
-                "-d",
                 str(tmp_path),
                 "--format",
                 "json",
@@ -75,13 +73,13 @@ class TestBaselineOption:
         assert "hello" in result.stdout
 
     def test_summary_goes_to_stderr_when_data_on_stdout(self, tmp_path: Path) -> None:
-        """Without -o the JSON stays clean on stdout; the summary uses stderr."""
+        """Without -o the JSON is alone on stdout; the summary uses stderr."""
         baseline_path = tmp_path / "base.json"
         _write_baseline(tmp_path, baseline_path)
         (tmp_path / "sample.py").write_text(BRANCHY_SOURCE)
 
         result = _run(
-            ["-d", str(tmp_path), "--format", "json", "--baseline", str(baseline_path)],
+            [str(tmp_path), "--format", "json", "--baseline", str(baseline_path)],
             tmp_path,
         )
 
@@ -99,7 +97,6 @@ class TestBaselineOption:
 
         result = _run(
             [
-                "-d",
                 str(tmp_path),
                 "--format",
                 "json",
@@ -114,15 +111,15 @@ class TestBaselineOption:
         assert result.exit_code == 0, result.output
         assert "No differences" in result.stdout
 
-    def test_html_gets_vs_baseline_mode_and_stays_offline(self, tmp_path: Path) -> None:
-        """HTML embeds the baseline payload without breaking the offline guard."""
+    def test_html_gets_vs_baseline_mode(self, tmp_path: Path) -> None:
+        """HTML embeds the baseline payload."""
         baseline_path = tmp_path / "base.json"
         _write_baseline(tmp_path, baseline_path)
         (tmp_path / "sample.py").write_text(BRANCHY_SOURCE)
         out = tmp_path / "report.html"
 
         result = _run(
-            ["-d", str(tmp_path), "-o", str(out), "--baseline", str(baseline_path)],
+            [str(tmp_path), "-o", str(out), "--baseline", str(baseline_path)],
             tmp_path,
         )
 
@@ -130,7 +127,6 @@ class TestBaselineOption:
         html = out.read_text()
         assert '"baseline":{"label":"base.json"' in html
         assert '"regressions":[' in html
-        assert re.search(r"https?://", html, re.IGNORECASE) is None
         assert "<script src" not in html
 
     def test_schema_drift_warns_on_stderr(self, tmp_path: Path) -> None:
@@ -144,7 +140,6 @@ class TestBaselineOption:
 
         result = _run(
             [
-                "-d",
                 str(tmp_path),
                 "--format",
                 "json",
@@ -168,7 +163,7 @@ class TestBaselineOption:
         baseline_path.write_text(content)
 
         result = _run(
-            ["-d", str(tmp_path), "--format", "json", "--baseline", str(baseline_path)],
+            [str(tmp_path), "--format", "json", "--baseline", str(baseline_path)],
             tmp_path,
         )
 
@@ -186,7 +181,7 @@ class TestSaveBaseline:
         out = tmp_path / "report.html"
 
         result = _run(
-            ["-d", str(tmp_path), "-o", str(out), "--save-baseline"],
+            [str(tmp_path), "-o", str(out), "--save-baseline"],
             tmp_path,
         )
 
@@ -196,7 +191,7 @@ class TestSaveBaseline:
         assert saved["summary"]["total_files"] == 1
 
     def test_saved_snapshot_never_contains_embedded_diff(self, tmp_path: Path) -> None:
-        """Even with --baseline in the same run, the saved snapshot stays pure."""
+        """Even with --baseline in the same run, the saved snapshot carries no diff."""
         baseline_path = tmp_path / "base.json"
         _write_baseline(tmp_path, baseline_path)
         (tmp_path / "sample.py").write_text(BRANCHY_SOURCE)
@@ -204,7 +199,6 @@ class TestSaveBaseline:
 
         result = _run(
             [
-                "-d",
                 str(tmp_path),
                 "-o",
                 str(out),
@@ -220,40 +214,36 @@ class TestSaveBaseline:
         assert "baseline" not in saved
 
     def test_defaults_to_report_baseline_json_without_output(self, tmp_path: Path) -> None:
-        """With data on stdout there is no 'next to', so report.baseline.json."""
+        """With data on stdout there is no 'next to', so antipasta-report.baseline.json."""
         (tmp_path / "sample.py").write_text(SIMPLE_SOURCE)
         runner = CliRunner()
         with runner.isolated_filesystem(temp_dir=tmp_path) as fs:
             result = runner.invoke(
                 report,
                 [
-                    "-d",
                     str(tmp_path),
                     "--format",
                     "json",
                     "--save-baseline",
-                    "-c",
-                    str(tmp_path / "missing.yaml"),
                 ],
             )
 
             assert result.exit_code == 0, result.output
-            saved = json.loads((Path(fs) / "report.baseline.json").read_text())
+            saved = json.loads((Path(fs) / "antipasta-report.baseline.json").read_text())
             assert saved["schema_version"] == 2
-            # stdout still carries the clean snapshot
+            # stdout still carries the snapshot without the diff
             assert json.loads(result.stdout)["schema_version"] == 2
 
     def test_roundtrip_save_then_diff(self, tmp_path: Path) -> None:
         """The advertised two-command workflow works end to end."""
         (tmp_path / "sample.py").write_text(SIMPLE_SOURCE)
         out = tmp_path / "report.html"
-        first = _run(["-d", str(tmp_path), "-o", str(out), "--save-baseline"], tmp_path)
+        first = _run([str(tmp_path), "-o", str(out), "--save-baseline"], tmp_path)
         assert first.exit_code == 0, first.output
 
         (tmp_path / "sample.py").write_text(BRANCHY_SOURCE)
         second = _run(
             [
-                "-d",
                 str(tmp_path),
                 "-o",
                 str(out),

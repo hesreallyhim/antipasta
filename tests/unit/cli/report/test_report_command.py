@@ -151,9 +151,20 @@ class TestBuildSnapshot:
         assert "cyclomatic_complexity" in snapshot["language_coverage"]["python"]
         assert "halstead_volume" in snapshot["language_coverage"]["python"]
 
+    def test_import_graph_defaults_when_absent(self, snapshot: dict[str, Any]) -> None:
+        """Every snapshot carries an import_graph block; empty when none supplied."""
+        assert snapshot["import_graph"] == {"modules": {}, "edges": []}
+
+    def test_import_graph_passthrough(self) -> None:
+        """A provided import_graph payload is embedded verbatim for the SOLID view."""
+        config = AntipastaConfig.generate_default()
+        payload = {"modules": {"a": {"sloc": 10.0, "files": 1}}, "edges": [["a", "b"]]}
+        snap = build_snapshot([_synthetic_report()], config, root=Path.cwd(), import_graph=payload)
+        assert snap["import_graph"] == payload
+
 
 class TestTreemapNodes:
-    """Regression tests for the treemap node table (docs/treemap_loc_fix.md)."""
+    """Regression tests for the treemap node table."""
 
     def _files(self, *paths: str) -> list[dict[str, Any]]:
         return [
@@ -288,18 +299,19 @@ class TestRenderReport:
         assert '"schema_version":2' in html
         assert "pkg/module.py" in html
 
-    def test_no_network_references(self, html: str) -> None:
-        """The single-file report must be fully offline."""
-        assert re.search(r"https?://", html, re.IGNORECASE) is None
-        assert "<script src" not in html
-        assert "<link" not in html
+    def test_no_external_resources(self, html: str) -> None:
+        """The page must render with no network: nothing is fetched at load."""
+        assert re.search(r"<(script|img|iframe)[^>]*\ssrc=", html) is None
+        assert re.search(r"<link[^>]*\shref=", html) is None
+        assert "@import" not in html
+        assert re.search(r"url\(\s*['\"]?https?://", html) is None
 
     def test_all_assets_inlined(self, html: str) -> None:
         """CSS, d3, and the report script are all embedded."""
         assert "/*__ANTIPASTA_CSS__*/" not in html
         assert "/*__D3_JS__*/" not in html
         assert "/*__ANTIPASTA_JS__*/" not in html
-        assert "d3js.org v7" in html  # d3 banner (defanged) is present
+        assert "d3js.org v7" in html  # d3 banner is present
 
 
 class TestReportCommand:
@@ -313,7 +325,7 @@ class TestReportCommand:
         runner = CliRunner()
         result = runner.invoke(
             report,
-            ["-d", str(tmp_path), "--format", "json", "-c", str(tmp_path / "missing.yaml")],
+            [str(tmp_path), "--format", "json"],
         )
 
         assert result.exit_code == 0, result.output
@@ -330,12 +342,18 @@ class TestReportCommand:
         runner = CliRunner()
         result = runner.invoke(
             report,
-            ["-d", str(tmp_path), "-o", str(out), "-c", str(tmp_path / "missing.yaml")],
+            [
+                str(tmp_path),
+                "--format",
+                "html",
+                "-o",
+                str(out),
+            ],
         )
 
         assert result.exit_code == 0, result.output
         html = out.read_text()
-        assert re.search(r"https?://", html, re.IGNORECASE) is None
+        assert "<script src" not in html
         assert "window.ANTIPASTA_DATA" in html
 
     def test_top_table_goes_to_stdout_when_data_in_file(self, tmp_path: Path) -> None:
@@ -355,7 +373,6 @@ class TestReportCommand:
         result = runner.invoke(
             report,
             [
-                "-d",
                 str(tmp_path),
                 "--format",
                 "json",
@@ -363,11 +380,29 @@ class TestReportCommand:
                 str(out),
                 "--top",
                 "5",
-                "-c",
-                str(tmp_path / "missing.yaml"),
             ],
         )
 
         assert result.exit_code == 0, result.output
         assert "branchy" in result.stdout
         assert json.loads(out.read_text())["schema_version"] == 2
+
+    def test_import_graph_edges_surfaced(self, tmp_path: Path) -> None:
+        """The snapshot's import_graph carries real module edges + per-module SLOC."""
+        pkg = tmp_path / "pkg"
+        pkg.mkdir()
+        (pkg / "__init__.py").write_text("")
+        (pkg / "a.py").write_text("from pkg import b\n\n\ndef run():\n    return b.value()\n")
+        (pkg / "b.py").write_text("def value():\n    return 1\n")
+
+        runner = CliRunner()
+        result = runner.invoke(
+            report,
+            [str(tmp_path), "--format", "json"],
+        )
+
+        assert result.exit_code == 0, result.output
+        import_graph = json.loads(result.stdout)["import_graph"]
+        assert "pkg.a" in import_graph["modules"]
+        assert import_graph["modules"]["pkg.a"]["files"] == 1
+        assert ["pkg.a", "pkg.b"] in import_graph["edges"]

@@ -1,27 +1,8 @@
 """Content-addressed metric cache.
 
-Static metrics are pure functions of file content, which makes them ideal
-cache citizens: an entry is keyed by a sha256 over (analyzer fingerprint,
-language, file bytes) and stores path-independent metric rows. Warm runs skip
-the parsers entirely — including the process pool, since only cache misses are
-dispatched to workers.
-
-Correctness properties:
-- The fingerprint folds in the antipasta version, the Python major.minor, and
-  the radon/complexipy/lizard versions, so upgrading any analyzer naturally
-  misses the old entries (no manual invalidation step).
-- Entries never store the file path; metric rows are rehydrated against the
-  path being analyzed, so renames and repo clones still hit.
-- Results carrying runner errors are never cached (an error may be transient —
-  a missing analyzer, an unreadable file — and must be re-observed).
-- The cache is best-effort: unreadable or corrupt entries are treated as
-  misses, and failed writes are swallowed. Writes are atomic (temp file +
-  rename), so concurrent antipasta runs can share a cache directory.
-
-The store is unbounded (content-addressed entries are a few KB each); `clear`
-exists for hygiene. Default location: $ANTIPASTA_CACHE_DIR, else
-$XDG_CACHE_HOME/antipasta, else ~/.cache/antipasta. Set ANTIPASTA_NO_CACHE=1
-to disable entirely.
+Entries are keyed by analyzer fingerprint, language, and file bytes and store
+path-independent rows. See docs/caching.md for the correctness properties, locations,
+and switches.
 """
 
 from __future__ import annotations
@@ -38,11 +19,17 @@ import sys
 from antipasta.__version__ import __version__
 from antipasta.core.model.metrics import FactRow, MetricResult, MetricType
 
-# v2 (2026-07-04): entries carry a `facts` array (path-independent fact rows
-# for the derivation stage). Bumping this constant shifts the fingerprint,
-# so all v1 entries become natural misses — no migration code.
+# Entry format version, folded into the fingerprint: bumping it makes every
+# older entry a miss. See docs/caching.md.
 _ENTRY_VERSION = 2
-_ANALYZER_PACKAGES = ("radon", "complexipy", "lizard")
+_ANALYZER_PACKAGES = (
+    "radon",
+    "complexipy",
+    "lizard",
+    "tree-sitter",
+    "tree-sitter-javascript",
+    "tree-sitter-typescript",
+)
 
 
 @lru_cache(maxsize=1)
@@ -149,7 +136,7 @@ class MetricsCache:
             return
 
     def clear(self) -> None:
-        """Remove the whole store (hygiene; entries are otherwise unbounded)."""
+        """Remove the whole store; it is otherwise unbounded."""
         shutil.rmtree(self.cache_dir, ignore_errors=True)
 
     def _entry_path(self, key: str) -> Path:

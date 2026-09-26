@@ -1,4 +1,4 @@
-"""antipasta: A code quality enforcement tool that analyzes code complexity metrics."""
+"""antipasta: code metrics for Python, JavaScript and TypeScript."""
 
 from antipasta.__version__ import __version__, __version_info__
 

@@ -1,11 +1,7 @@
-"""Python metric runner using Radon's in-process API.
+"""Python metric runner using radon's in-process API.
 
-Radon is imported as a library, never spawned as a subprocess: the previous
-implementation shelled out to ``python -m radon`` four times per file (cc, mi,
-hal, raw), which cost four interpreter startups (~250 ms each) per analyzed
-file and dominated antipasta's total runtime. ``multi=True`` on the
-maintainability index matches the radon CLI default, so values are identical
-to the subprocess era.
+Radon is imported as a library rather than spawned per file; ``multi=True`` on the
+maintainability index matches the radon CLI default.
 """
 
 from __future__ import annotations
@@ -42,10 +38,6 @@ _RAW_FIELDS: tuple[tuple[MetricType, str], ...] = (
 class RadonRunner(BaseRunner):
     """Runner for Python metrics using Radon."""
 
-    def __init__(self) -> None:
-        """Initialize the Radon runner."""
-        self._available: bool | None = None
-
     @property
     def supported_metrics(self) -> list[str]:
         """List of metrics supported by Radon."""
@@ -66,14 +58,7 @@ class RadonRunner(BaseRunner):
 
     def is_available(self) -> bool:
         """Check if Radon is available."""
-        if self._available is None:
-            try:
-                import radon  # noqa: F401
-
-                self._available = True
-            except ImportError:
-                self._available = False
-        return self._available
+        return self._probe_module("radon")
 
     def analyze(self, file_path: Path, content: str | None = None) -> FileMetrics:
         """Analyze a Python file using Radon.
@@ -93,16 +78,10 @@ class RadonRunner(BaseRunner):
                 error="Radon is not installed. Install with: pip install radon",
             )
 
-        if content is None:
-            try:
-                content = file_path.read_text()
-            except Exception as e:
-                return FileMetrics(
-                    file_path=file_path,
-                    language=Language.PYTHON.value,
-                    metrics=[],
-                    error=f"Failed to read file: {e}",
-                )
+        loaded = self._load_content(file_path, content, Language.PYTHON.value)
+        if isinstance(loaded, FileMetrics):
+            return loaded
+        content = loaded
 
         metrics: list[MetricResult] = []
         metrics.extend(self._get_cyclomatic_complexity(file_path, content))

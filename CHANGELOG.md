@@ -5,6 +5,52 @@ All notable changes to antipasta will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Breaking
+
+* antipasta is a reporting tool, not a gate. `antipasta [PATH]...` runs the report; there is no threshold-based exit status anywhere. Exit status 1 means the analysis itself failed.
+* Removed: the `metrics` and `stats` commands, and the report options `--fail-on`, `--files`/`-f`, `--directory`/`-d`, `--threshold`/`-t`, `--include-pattern`/`-i`, `--no-gitignore` and `--force-analyze`. `antipasta report PATH` remains as a hidden alias.
+* The Makefile's `metrics*` targets are replaced by `report`, `report-html`, `report-json` and `report-by-module`; `self-check` and `metrics` are aliases for `report`.
+* Configuration resolves in layers: shipped defaults, the user configuration directory, then a project `.antipasta.yaml`. `config generate` writes the user layer unless `--project` is given.
+* The narrative index is an opt-in experimental family (`experimental: {narrative: {}}` or `--experimental narrative`); the top-level `narrative` config key no longer exists.
+* The house-style runners are renamed to structural. `exception_discipline` and the tree-shape `fan_out_min`/`fan_out_max` keys are removed; directory fan-out is reported, not gated.
+* pydry-cli 0.1.0 or newer is required. Clone detection now skips trivial bodies by default (`duplication.ignore_trivial`, `duplication.min_statements`).
+* plotly and pandas moved to the `dev` extras; the DEMOS tree is gone.
+
+### Added
+
+* `THIRD_PARTY_NOTICES.md` lists the bundled d3 library with its ISC license text and the runtime dependencies with their licenses; it ships in the wheel, and generated HTML reports carry the d3 notice next to the inlined bundle.
+* JavaScript and TypeScript structural rows come from a tree-sitter parse. JSX and TSX, object-literal methods, class fields holding arrows, getters, async generators, decorators and type-only imports are recognized; test callbacks are named by their title; the rows follow the Python rules (arity details, flags counted only when branched on, evidence-based module state) and only coupling stays approximate. tree-sitter and its JavaScript and TypeScript grammars are required dependencies.
+
+* Terminal tables scoped by category and scope, with deltas against the previous cached run for the same selection.
+* The HTML report compares with the previous cached run without `--baseline`, as a "vs previous run" toggle, and opens in its current-state view.
+* The JSON snapshot carries a `gates` block with the resolved per-language and project gates in force for the run.
+* Metric configuration presets (`config generate --preset`).
+* Module dependency graph in the snapshot and in the dashboard's SOLID focus.
+* JavaScript and TypeScript coverage for line counts and cyclomatic complexity through lizard.
+* A headless Chromium smoke test for the dashboard (skipped when no browser is available).
+* A `focus` setting: `focus: [loc, complexity]` in the configuration, or `--focus ID` (repeatable) for one run, limits the table and the dashboard to those metric categories. The snapshot records the selection; the dashboard also reads it from the URL hash and remembers it in local storage.
+
+### Changed
+
+* A JavaScript `constructor` counts as setup for cohesion, like `__init__`; `index.ts` names its directory the way `__init__.py` does; `__tests__/` and `test/` directories and the `.mjs`, `.cjs`, `.mts` and `.cts` test suffixes count as test paths.
+
+* The terminal report is an overview by default: one line per metric category (units, count over threshold, change since the previous run, worst unit), the files to start with, and a pointer to `--focus`. With a focus it is one aligned table per category, worst first, with `TOTAL`, `WORST` and change rows. It replaces the per-metric aggregate lines.
+
+* Running `antipasta` with no command reports on the current directory; several files and directories can be given and are analyzed under their common root. `--html` and `--json` are the short spellings of `--format`; the HTML dashboard defaults to `./antipasta-report.html`. `-e/--exclude PATTERN` adds to the configured ignore patterns.
+* The terminal table's footer reads "Over threshold: N" and no longer carries an exit status.
+* Reporting vocabulary: the table and the dashboard say "over threshold" where they said "violations" and "gates"; the overview's last column is headed "Where" and names the unit to look at; the dashboard's KPI card is "Over threshold" and its fix list is "Where to start". Categories without data appear as one line under the dashboard's category grid instead of empty panels.
+* The dashboard honors the gates actually configured: disabled gates, per-language entries, and project gates such as a `lines_of_code` cap. Ungated metrics no longer feed the health score and are labeled "not gated".
+* The dashboard's category panels follow the documented taxonomy (Lines of code, Complexity, SOLID, Maintainability, Test quality, VCS, Experimental); a test keeps the JavaScript copy in step with the terminal taxonomy and the docs.
+* Structural metrics (arity, flags, global state, naming antipatterns) measure what reviewers flag; cohesion and abstractness are calibrated against the benchmark corpora.
+
+### Fixed
+
+* Inherited thresholds are honored when a project configures only some languages.
+* Import graph resolution of absolute imports through the package name; deferred imports no longer form edges.
+* Pluralization in dashboard chips and verdicts.
+
 ## [1.2.0](https://github.com/hesreallyhim/antipasta/compare/v1.1.2...v1.2.0) (2026-07-07)
 
 

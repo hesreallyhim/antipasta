@@ -1,10 +1,7 @@
-"""Python cognitive complexity runner using Complexipy's in-process API.
+"""Python cognitive complexity runner using complexipy's in-process API.
 
-Complexipy is imported as a library, never spawned as a subprocess: the
-previous implementation ran the ``complexipy`` executable once per file (with
-a temp dir and a JSON file round-trip), costing ~300 ms of process startup per
-analyzed file. The in-process API also provides function line numbers, which
-the CLI's JSON output did not.
+Complexipy is imported as a library rather than spawned per file; the API also
+provides function line numbers.
 """
 
 from __future__ import annotations
@@ -20,10 +17,6 @@ from antipasta.runners.base import BaseRunner
 class ComplexipyRunner(BaseRunner):
     """Runner for Python cognitive complexity using Complexipy."""
 
-    def __init__(self) -> None:
-        """Initialize the Complexipy runner."""
-        self._available: bool | None = None
-
     @property
     def supported_metrics(self) -> list[str]:
         """List of metrics supported by Complexipy."""
@@ -31,14 +24,7 @@ class ComplexipyRunner(BaseRunner):
 
     def is_available(self) -> bool:
         """Check if Complexipy is available."""
-        if self._available is None:
-            try:
-                import complexipy  # noqa: F401
-
-                self._available = True
-            except ImportError:
-                self._available = False
-        return self._available
+        return self._probe_module("complexipy")
 
     def analyze(self, file_path: Path, content: str | None = None) -> FileMetrics:
         """Analyze a Python file using Complexipy.

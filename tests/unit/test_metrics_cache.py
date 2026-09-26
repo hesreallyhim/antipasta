@@ -175,4 +175,4 @@ class TestAggregatorCacheIntegration:
         strict = MetricAggregator(strict_config, cache=MetricsCache(cache_dir=store))
         violations = strict.analyze_files([source_file])[0].violations
 
-        assert violations  # cached metrics, fresh verdicts
+        assert violations  # cached metrics, violations checked again
