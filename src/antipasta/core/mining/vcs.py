@@ -182,7 +182,7 @@ def _churn_reports(
                     file_path=Path(path),
                     metric_type=MetricType.HOTSPOT,
                     value=round(history.churn(path) * complexity, 1),
-                    details={"peak_cyclomatic": complexity},
+                    details={"max_cyclomatic": complexity},
                 )
             )
         reports.append(ProjectReport(subject=path, metrics=rows, violations=[]))
@@ -242,10 +242,10 @@ def _suite_health_report(history: MinedHistory) -> ProjectReport:
 
 
 def complexity_from_snapshot(snapshot: dict) -> dict[str, float]:  # type: ignore[type-arg]
-    """Peak per-file cyclomatic complexity out of a metrics snapshot,
+    """Highest per-file cyclomatic complexity out of a metrics snapshot,
     keyed by the snapshot's own relative paths prefixed with its root."""
     prefix = snapshot.get("root", "")
-    peak: dict[str, float] = {}
+    highest: dict[str, float] = {}
     for entry in snapshot.get("files", []):
         values = [
             fn.get("metrics", {}).get("cyclomatic_complexity", 0.0)
@@ -253,5 +253,5 @@ def complexity_from_snapshot(snapshot: dict) -> dict[str, float]:  # type: ignor
         ]
         if values:
             path = f"{prefix}/{entry['path']}" if prefix else entry["path"]
-            peak[path] = float(max(values))
-    return peak
+            highest[path] = float(max(values))
+    return highest

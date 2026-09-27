@@ -261,8 +261,8 @@ function categoryHealth(P) {
   if (n === 0) return { health: null, n: 0 };
   const violationRate = units.filter((p) => p > 1).length / n;
   const proximity = units.reduce((s, p) => s + clamp((p - PROX_LO) / (PROX_HI - PROX_LO), 0, 1), 0) / n;
-  const peakExcess = clamp(Math.max(...units) - 1, 0, 1);
-  const severity = clamp(SEV_W.viol * violationRate + SEV_W.prox * proximity + SEV_W.excess * peakExcess, 0, 1);
+  const highestExcess = clamp(Math.max(...units) - 1, 0, 1);
+  const severity = clamp(SEV_W.viol * violationRate + SEV_W.prox * proximity + SEV_W.excess * highestExcess, 0, 1);
   return { health: Math.round(100 * (1 - severity)), n };
 }
 

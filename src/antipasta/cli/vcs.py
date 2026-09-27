@@ -132,7 +132,7 @@ def _load_complexity(snapshot_path: Path | None) -> dict[str, float]:
 
 def _print_text(reports: list[ProjectReport]) -> None:
     sections = {
-        MetricType.HOTSPOT: "HOTSPOTS (churn x peak cyclomatic)",
+        MetricType.HOTSPOT: "HOTSPOTS (churn x highest cyclomatic)",
         MetricType.CODE_CHURN: "CHURN (lines touched)",
         MetricType.CHANGE_COUPLING: "CHANGE COUPLING (co-commits)",
         MetricType.TEST_CHURN_RATIO: "SUITE HEALTH",

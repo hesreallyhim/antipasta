@@ -37,12 +37,13 @@ class CategoryTable:
     columns: tuple[Column, ...]
     unit: str  # "file" or "module"
     ascending: bool = False  # sort ascending when a low first-column value is the one to act on
+    bound_label: str = "Highest"  # names the summary row under TOTAL
 
 
 def _col(
-    header: str, cid: str, get: Getter, metric: str, decimals: int = 0, total: str = "sum"
+    header: str, cid: str, get: Getter, metric: str, decimals: int = 0, summary: str = "sum"
 ) -> Column:
-    return Column(header, cid, get, metric, decimals, total)
+    return Column(header, cid, get, metric, decimals, summary)
 
 
 CATEGORY_TABLES: dict[str, CategoryTable] = {
@@ -102,13 +103,16 @@ CATEGORY_TABLES: dict[str, CategoryTable] = {
                 1,
                 "min",
             ),
+            # Neither density summarizes usefully across files: a sum of
+            # percentages is meaningless, and one file's value says nothing
+            # about the set.
             _col(
                 "Comment%",
                 "maintainability",
                 file_metric("comment_density"),
                 "comment_density",
                 1,
-                "max",
+                "none",
             ),
             _col(
                 "Markers",
@@ -116,11 +120,12 @@ CATEGORY_TABLES: dict[str, CategoryTable] = {
                 file_metric("marker_density"),
                 "marker_density",
                 1,
-                "max",
+                "none",
             ),
         ),
         "file",
         ascending=True,
+        bound_label="Lowest",
     ),
     "solid": CategoryTable(
         "Module",
@@ -208,12 +213,12 @@ def _attach_changes(rows: list[Row], previous_rows: list[Row]) -> None:
 def _change_row(
     rows: list[Row], previous_rows: list[Row], columns: tuple[Column, ...]
 ) -> tuple[list[float | None], float]:
-    """Per-column change of the summary (sum or extreme) and of the over-threshold total."""
-    now_t, now_e = summarize(rows, columns)
-    old_t, old_e = summarize(previous_rows, columns)
+    """Per-column change of the summary (sum or bound) and of the over-threshold total."""
+    now_t, now_b = summarize(rows, columns)
+    old_t, old_b = summarize(previous_rows, columns)
     values: list[float | None] = []
-    for column, nt, ne, ot, oe in zip(columns, now_t, now_e, old_t, old_e, strict=True):
-        now, old = (nt, ot) if column.total == "sum" else (ne, oe)
+    for column, nt, nb, ot, ob in zip(columns, now_t, now_b, old_t, old_b, strict=True):
+        now, old = (nt, ot) if column.summary == "sum" else (nb, ob)
         values.append(now - old if now is not None and old is not None else None)
     over_change = sum(r.over_count for r in rows) - sum(r.over_count for r in previous_rows)
     return values, over_change
@@ -249,6 +254,7 @@ def _category_table(cid: str, ctx: Context) -> str:
         width=ctx.width,
         color=ctx.color,
         unit=spec.unit,
+        bound_label=spec.bound_label,
     )
     return f"{CATEGORY_IDS[cid]}\n{table}"
 

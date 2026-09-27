@@ -20,7 +20,7 @@ class Column:
     get: Getter
     metric: str = ""  # metric key used for the over-threshold check
     decimals: int = 0
-    total: str = "sum"  # "sum" | "max" | "min"
+    summary: str = "sum"  # how the column summarizes: "sum" | "max" | "min" | "none"
 
 
 # ----------------------------------------------------------------------------
@@ -53,24 +53,19 @@ def _fmt_delta(value: float | None, decimals: int) -> str:
 def summarize(
     rows: list[Row], columns: tuple[Column, ...]
 ) -> tuple[list[float | None], list[float | None]]:
-    """Return the TOTAL (sums) and EXTREME values, one per column.
+    """Return each column's sum and its bound, one per column, either may be None.
 
-    An extreme is the highest value in the column, or the lowest where a lower
-    value is the one to act on (``total="min"``, e.g. the maintainability index).
+    A column summarizes as a sum, as its highest value, as its lowest value, or
+    not at all; the bound is that highest or lowest value.
     """
     totals: list[float | None] = []
-    extremes: list[float | None] = []
+    bounds: list[float | None] = []
     for index, column in enumerate(columns):
         values = [v for row in rows if (v := row.values[index]) is not None]
-        if not values:
-            totals.append(None)
-            extremes.append(None)
-            continue
-        totals.append(sum(values) if column.total == "sum" else None)
-        extremes.append(
-            None if column.total == "sum" else (max if column.total == "max" else min)(values)
-        )
-    return totals, extremes
+        pick = {"max": max, "min": min}.get(column.summary)
+        totals.append(sum(values) if values and column.summary == "sum" else None)
+        bounds.append(pick(values) if values and pick else None)
+    return totals, bounds
 
 
 def _truncate_left(text: str, width: int) -> str:
@@ -120,12 +115,12 @@ def _summary_cells(
     change_over: float | None,
     has_change: bool,
 ) -> tuple[list[str], list[str], list[str]]:
-    """The TOTAL, EXTREME and change rows' cells (the change row is empty without a comparison)."""
-    totals, extremes = summarize(rows, columns)
+    """The total, bound and change rows' cells (the change row is empty without a comparison)."""
+    totals, bounds = summarize(rows, columns)
     total_cells = [_fmt(v, c.decimals, "") for v, c in zip(totals, columns, strict=True)]
     total_cells.append(_fmt(sum(r.over_count for r in rows), 0))
-    extreme_cells = [_fmt(v, c.decimals, "") for v, c in zip(extremes, columns, strict=True)]
-    extreme_cells.append("")
+    bound_cells = [_fmt(v, c.decimals, "") for v, c in zip(bounds, columns, strict=True)]
+    bound_cells.append("")
     change_cells: list[str] = []
     if has_change and change_values is not None:
         change_cells = [
@@ -133,9 +128,9 @@ def _summary_cells(
         ]
         change_cells.append(_fmt_delta(change_over, 0))
     if has_change:
-        for cells in (total_cells, extreme_cells, change_cells):
+        for cells in (total_cells, bound_cells, change_cells):
             cells.append("")
-    return total_cells, extreme_cells, change_cells
+    return total_cells, bound_cells, change_cells
 
 
 def _layout(
@@ -178,20 +173,21 @@ def render_table(
     color: bool,
     summary: bool = True,
     unit: str = "file",
+    bound_label: str = "Highest",
 ) -> str:
-    """Lay out one table: header, rows, rule, TOTAL/EXTREME rows, change row."""
+    """Lay out one table: header, rows, rule, total and bound rows, change row."""
     has_change = change_label is not None
     headers = _headers(columns, summary, has_change)
     body = _body_cells(rows, columns, summary, has_change)
-    total_cells, extreme_cells, change_cells = _summary_cells(
+    total_cells, bound_cells, change_cells = _summary_cells(
         rows, columns, change_values, change_over, has_change
     )
     total_label = f"TOTAL ({len(rows)} {unit}{'s' if len(rows) != 1 else ''})"
-    summary_rows = [total_cells, extreme_cells, change_cells] if summary else []
+    summary_rows = [total_cells, bound_cells, change_cells] if summary else []
     layout = _layout(
         title,
         headers,
-        [total_label, change_label or ""],
+        [total_label, bound_label, change_label or ""],
         rows,
         [*body, *summary_rows],
         width,
@@ -203,7 +199,7 @@ def render_table(
         lines.append(layout.line(_truncate_left(row.name, layout.name_width), cells, flags))
     if summary:
         lines += _summary_lines(
-            layout, total_label, total_cells, extreme_cells, change_cells, change_label
+            layout, total_label, total_cells, bound_cells, bound_label, change_cells, change_label
         )
     return "\n".join(lines)
 
@@ -212,13 +208,14 @@ def _summary_lines(
     layout: _Layout,
     total_label: str,
     total_cells: list[str],
-    extreme_cells: list[str],
+    bound_cells: list[str],
+    bound_label: str,
     change_cells: list[str],
     change_label: str | None,
 ) -> list[str]:
     lines = [layout.rule, layout.line(total_label, total_cells)]
-    if any(extreme_cells):
-        lines.append(layout.line("EXTREME", extreme_cells))
+    if any(bound_cells):
+        lines.append(layout.line(bound_label, bound_cells))
     if change_cells:
         lines.append(layout.line(change_label or "", change_cells))
     return lines

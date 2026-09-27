@@ -49,7 +49,7 @@ class _Summary:
     delta: float | None = None
 
 
-def _extreme_file(snapshot: dict[str, Any], metric: str, label: str, lowest: bool = False) -> str:
+def _file_locator(snapshot: dict[str, Any], metric: str, label: str, lowest: bool = False) -> str:
     best: tuple[float, str] | None = None
     for entry in snapshot.get("files", []):
         value = num(entry.get("metrics", {}).get(metric))
@@ -63,7 +63,7 @@ def _extreme_file(snapshot: dict[str, Any], metric: str, label: str, lowest: boo
     return f"{best[1]} ({label} {shown})"
 
 
-def _extreme_function(snapshot: dict[str, Any]) -> str:
+def _function_locator(snapshot: dict[str, Any]) -> str:
     rows = collect_most_complex_functions(snapshot, 1)
     if not rows:
         return ""
@@ -76,7 +76,7 @@ def _extreme_function(snapshot: dict[str, Any]) -> str:
     return f"{row['name']}  {row['path']}:{row['line']} ({detail})"
 
 
-def _extreme_module(snapshot: dict[str, Any]) -> str:
+def _module_locator(snapshot: dict[str, Any]) -> str:
     get = project_metric("distance_from_main_sequence")
     best: tuple[float, str] | None = None
     for entry in snapshot.get("project", []):
@@ -124,13 +124,13 @@ def _over_in(snapshot: dict[str, Any], gates: dict[str, Any], cid: str) -> int:
     return int(files + project)
 
 
-# The "Where" column: for each category, the unit whose value stands out most,
-# as a locator to open first.
+# The "Where" column: for each category, a locator for the unit holding the
+# highest value (the lowest, where a low value is the one to look at).
 _WHERE: dict[str, Callable[[dict[str, Any]], str]] = {
-    "loc": lambda s: _extreme_file(s, "lines_of_code", "lines"),
-    "complexity": _extreme_function,
-    "maintainability": lambda s: _extreme_file(s, "maintainability_index", "MI", lowest=True),
-    "solid": _extreme_module,
+    "loc": lambda s: _file_locator(s, "lines_of_code", "lines"),
+    "complexity": _function_locator,
+    "maintainability": lambda s: _file_locator(s, "maintainability_index", "MI", lowest=True),
+    "solid": _module_locator,
 }
 
 

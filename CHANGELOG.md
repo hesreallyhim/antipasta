@@ -36,7 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 * A JavaScript `constructor` counts as setup for cohesion, like `__init__`; `index.ts` names its directory the way `__init__.py` does; `__tests__/` and `test/` directories and the `.mjs`, `.cjs`, `.mts` and `.cts` test suffixes count as test paths.
 
-* The terminal report is an overview by default: one line per metric category (units, count over threshold, change since the previous run, the unit to look at), the files to start with, and a pointer to `--focus`. With a focus it is one aligned table per category, the rows to act on first, with `TOTAL`, `EXTREME` and change rows. It replaces the per-metric aggregate lines.
+* The terminal report is an overview by default: one line per metric category (units, count over threshold, change since the previous run, the unit to look at), the files to start with, and a pointer to `--focus`. With a focus it is one aligned table per category, the rows to act on first, with `TOTAL`, `Highest`/`Lowest` and change rows. It replaces the per-metric aggregate lines.
 
 * Running `antipasta` with no command reports on the current directory; several files and directories can be given and are analyzed under their common root. `--html` and `--json` are the short spellings of `--format`; the HTML dashboard defaults to `./antipasta-report.html`. `-e/--exclude PATTERN` adds to the configured ignore patterns.
 * The terminal table's footer reads "Over threshold: N" and no longer carries an exit status.

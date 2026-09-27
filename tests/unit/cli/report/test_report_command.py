@@ -206,7 +206,7 @@ class TestTreemapNodes:
 
         The treemap's directory rectangles are data, not just structure: a
         reviewer hovering `report/assets/` should see the subtree's totals and
-        its peak file per metric (max is the threshold-meaningful aggregate).
+        its highest file per metric (max is the threshold-meaningful aggregate).
         """
         files = self._files("report/assets/a.py", "report/assets/b.py", "report/html.py")
         files[0]["metrics"]["cyclomatic_complexity"] = 12.0
@@ -218,8 +218,8 @@ class TestTreemapNodes:
         assert assets["files"] == 2
         assert assets["value"] == 20.0
         assert assets["violations"] == 1
-        peak = assets["metrics_max"]["cyclomatic_complexity"]
-        assert peak == {"value": 12.0, "path": "report/assets/a.py"}
+        highest = assets["metrics_max"]["cyclomatic_complexity"]
+        assert highest == {"value": 12.0, "path": "report/assets/a.py"}
 
         report = nodes["report"]["aggregate"]
         assert report["files"] == 3

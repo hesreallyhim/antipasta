@@ -205,12 +205,12 @@ function renderKPIs() {
 // file-level metric "lines of code 1,300 (threshold 1,000)".
 function stepClause(type, vs) {
   const low = String(vs[0].comparison).startsWith(">");
-  const peak = vs.reduce((a, b) => ((low ? b.value < a.value : b.value > a.value) ? b : a));
+  const furthest = vs.reduce((a, b) => ((low ? b.value < a.value : b.value > a.value) ? b : a));
   const label = metricLabel(type).toLowerCase();
-  if (!peak.function) return `${label} ${fmt(peak.value)} (threshold ${fmt(peak.threshold)})`;
+  if (!furthest.function) return `${label} ${fmt(furthest.value)} (threshold ${fmt(furthest.threshold)})`;
   const lead = vs.length === 1 ? "1 function over the " : `${vs.length} functions over the `;
   const largest = vs.length === 1 ? "" : "largest ";
-  return `${lead}${label} threshold, ${largest}${peak.function} at ${fmt(peak.value)}`;
+  return `${lead}${label} threshold, ${largest}${furthest.function} at ${fmt(furthest.value)}`;
 }
 // What would move the needle for a file: one clause per metric over threshold, most first.
 function fileNextStep(f) {
