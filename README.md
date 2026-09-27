@@ -38,7 +38,7 @@ Full tables: antipasta --focus complexity (or loc, solid, maintainability).
 
 The output displays: one line for each family of metrics; a measure of units (files, functions or modules); the number of units exceeding the default or configured thresholds; and file locators indicating where issues were identified.
 
-After moving the tax step out of `checkout` into its own function, the next run adds a column with the change since the previous run:
+After some refactoring, the next run adds a column with the change since the previous run:
 
 ```
 Category         Units  Over   Δ  Where
