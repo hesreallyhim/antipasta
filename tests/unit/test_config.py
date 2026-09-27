@@ -211,7 +211,7 @@ languages:
 
     def test_profile_scales_preset_thresholds(self) -> None:
         """Profiles tune preset thresholds without changing the preset name."""
-        config = AntipastaConfig(preset=PresetName.READABLE, profile="extreme")
+        config = AntipastaConfig(preset=PresetName.READABLE, profile="strict")
         python = config.get_language_config("python")
 
         assert python is not None

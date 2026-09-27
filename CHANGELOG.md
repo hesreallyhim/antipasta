@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * The house-style runners are renamed to structural. `exception_discipline` and the tree-shape `fan_out_min`/`fan_out_max` keys are removed; directory fan-out is reported, not gated.
 * pydry-cli 0.1.0 or newer is required. Clone detection now skips trivial bodies by default (`duplication.ignore_trivial`, `duplication.min_statements`).
 * plotly and pandas moved to the `dev` extras; the DEMOS tree is gone.
+* The strictness profile `extreme` is renamed `strict`. Its thresholds are unchanged; `profile: extreme` now fails validation with a message naming the three valid profiles.
 
 ### Added
 

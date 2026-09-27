@@ -33,6 +33,6 @@ Explicit config wins over preset values. If a language metric is already configu
 |---|---|
 | `relaxed` | Easier adoption thresholds; useful while introducing a preset to an existing project |
 | `standard` | The default thresholds for the preset |
-| `extreme` | Stricter thresholds for teams that already agree with that preset's tradeoffs |
+| `strict` | Tighter thresholds for teams that already agree with that preset's tradeoffs |
 
 Presets intentionally do not enable every metric. Some metrics are advisory, some require extra context such as layer order or coverage artifacts, and some are in tension with each other.

@@ -402,7 +402,7 @@
     "profile": {
       "default": "standard",
       "enum": [
-        "extreme",
+        "strict",
         "standard",
         "relaxed"
       ],
@@ -502,7 +502,7 @@
           "profile": {
             "default": "standard",
             "enum": [
-              "extreme",
+              "strict",
               "standard",
               "relaxed"
             ],

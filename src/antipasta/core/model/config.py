@@ -29,7 +29,7 @@ from antipasta.core.model.taxonomy import CATEGORY_IDS
 # Strictness profiles scale threshold defaults for style-sensitive metrics
 # (the experimental narrative budgets, preset thresholds). Precedence:
 # explicit per-metric config > profile default.
-ProfileName = Literal["extreme", "standard", "relaxed"]
+ProfileName = Literal["strict", "standard", "relaxed"]
 
 
 class ComparisonOperator(StrEnum):
@@ -139,12 +139,12 @@ class ImportGraphConfig(BaseModel):
 
 
 #: Raw-computation weight a narrator may carry before it counts as MIXED,
-#: per strictness profile. Extreme: any computation mixes; standard: a couple
+#: per strictness profile. Strict: any computation mixes; standard: a couple
 #: of prose-grade operations (one comparison ~2) are tolerated; relaxed: a
 #: handful. The facts stay fixed — only this derivation-side classification moves,
 #: so the cache is untouched by profile changes.
 MIXING_TOLERANCE_BY_PROFILE: dict[str, int] = {
-    "extreme": 0,
+    "strict": 0,
     "standard": 4,
     "relaxed": 8,
 }

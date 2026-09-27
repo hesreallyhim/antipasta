@@ -85,7 +85,7 @@ def test_preset_expands_only_within_its_layer(root: Path) -> None:
 
 
 def test_preset_overrides_materialized_builtin_values(root: Path) -> None:
-    write_config(root / ".antipasta.yaml", preset="readable", profile="extreme")
+    write_config(root / ".antipasta.yaml", preset="readable", profile="strict")
     python = resolve_config(root).config.get_language_config("python")
     assert python is not None
     gates = {m.type.value: m for m in python.metrics}

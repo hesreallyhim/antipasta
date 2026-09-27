@@ -160,7 +160,7 @@ def max_nesting(function: ast.FunctionDef | ast.AsyncFunctionDef) -> int:
     """Deepest control-flow nesting within the function's own statements.
 
     Nested function/class scopes are excluded (they carry their own rows);
-    the computer-class leaf budget caps this at 1 in the extreme profile.
+    the computer-class leaf budget caps this at 1 in the strict profile.
     """
 
     def depth_of(body: list[ast.stmt], depth: int) -> int:

@@ -17,7 +17,7 @@ class PresetName(StrEnum):
     TESTING = "testing"
 
 
-_PROFILES: Final[frozenset[str]] = frozenset({"extreme", "standard", "relaxed"})
+_PROFILES: Final[frozenset[str]] = frozenset({"strict", "standard", "relaxed"})
 _DEFAULT_IGNORE_PATTERNS: Final[list[str]] = ["**/test_*.py", "**/*_test.py", "**/tests/**"]
 _LANGUAGE_EXTENSIONS: Final[dict[str, list[str]]] = {
     "python": [".py"],
@@ -39,46 +39,46 @@ PRESET_DEFINITIONS: Final[dict[PresetName, dict[str, Any]]] = {
             "python": [
                 {
                     "type": "cyclomatic_complexity",
-                    "threshold": {"extreme": 8, "standard": 10, "relaxed": 12},
+                    "threshold": {"strict": 8, "standard": 10, "relaxed": 12},
                     "comparison": "<=",
                 },
                 {
                     "type": "cognitive_complexity",
-                    "threshold": {"extreme": 10, "standard": 15, "relaxed": 20},
+                    "threshold": {"strict": 10, "standard": 15, "relaxed": 20},
                     "comparison": "<=",
                 },
                 {
                     "type": "maintainability_index",
-                    "threshold": {"extreme": 60, "standard": 50, "relaxed": 40},
+                    "threshold": {"strict": 60, "standard": 50, "relaxed": 40},
                     "comparison": ">=",
                 },
                 {
                     "type": "halstead_volume",
-                    "threshold": {"extreme": 700, "standard": 1000, "relaxed": 1500},
+                    "threshold": {"strict": 700, "standard": 1000, "relaxed": 1500},
                     "comparison": "<=",
                 },
                 {
                     "type": "halstead_difficulty",
-                    "threshold": {"extreme": 8, "standard": 10, "relaxed": 12},
+                    "threshold": {"strict": 8, "standard": 10, "relaxed": 12},
                     "comparison": "<=",
                 },
                 {
                     "type": "halstead_effort",
-                    "threshold": {"extreme": 7000, "standard": 10000, "relaxed": 15000},
+                    "threshold": {"strict": 7000, "standard": 10000, "relaxed": 15000},
                     "comparison": "<=",
                 },
             ],
             "javascript": [
                 {
                     "type": "cyclomatic_complexity",
-                    "threshold": {"extreme": 8, "standard": 10, "relaxed": 12},
+                    "threshold": {"strict": 8, "standard": 10, "relaxed": 12},
                     "comparison": "<=",
                 }
             ],
             "typescript": [
                 {
                     "type": "cyclomatic_complexity",
-                    "threshold": {"extreme": 8, "standard": 10, "relaxed": 12},
+                    "threshold": {"strict": 8, "standard": 10, "relaxed": 12},
                     "comparison": "<=",
                 }
             ],
@@ -91,86 +91,86 @@ PRESET_DEFINITIONS: Final[dict[PresetName, dict[str, Any]]] = {
             "python": [
                 {
                     "type": "cyclomatic_complexity",
-                    "threshold": {"extreme": 6, "standard": 8, "relaxed": 10},
+                    "threshold": {"strict": 6, "standard": 8, "relaxed": 10},
                     "comparison": "<=",
                 },
                 {
                     "type": "cognitive_complexity",
-                    "threshold": {"extreme": 8, "standard": 12, "relaxed": 15},
+                    "threshold": {"strict": 8, "standard": 12, "relaxed": 15},
                     "comparison": "<=",
                 },
                 {
                     "type": "message_chain_depth",
-                    "threshold": {"extreme": 2, "standard": 2, "relaxed": 3},
+                    "threshold": {"strict": 2, "standard": 2, "relaxed": 3},
                     "comparison": "<=",
                 },
                 {
                     "type": "boolean_flag_parameters",
-                    "threshold": {"extreme": 0, "standard": 0, "relaxed": 1},
+                    "threshold": {"strict": 0, "standard": 0, "relaxed": 1},
                     "comparison": "<=",
                 },
                 {
                     "type": "global_state_reach",
-                    "threshold": {"extreme": 0, "standard": 1, "relaxed": 1},
+                    "threshold": {"strict": 0, "standard": 1, "relaxed": 1},
                     "comparison": "<=",
                 },
                 {
                     "type": "function_statements",
-                    "threshold": {"extreme": 8, "standard": 12, "relaxed": 16},
+                    "threshold": {"strict": 8, "standard": 12, "relaxed": 16},
                     "comparison": "<=",
                 },
             ],
             "javascript": [
                 {
                     "type": "cyclomatic_complexity",
-                    "threshold": {"extreme": 6, "standard": 8, "relaxed": 10},
+                    "threshold": {"strict": 6, "standard": 8, "relaxed": 10},
                     "comparison": "<=",
                 },
                 {
                     "type": "message_chain_depth",
-                    "threshold": {"extreme": 2, "standard": 2, "relaxed": 3},
+                    "threshold": {"strict": 2, "standard": 2, "relaxed": 3},
                     "comparison": "<=",
                 },
                 {
                     "type": "boolean_flag_parameters",
-                    "threshold": {"extreme": 0, "standard": 0, "relaxed": 1},
+                    "threshold": {"strict": 0, "standard": 0, "relaxed": 1},
                     "comparison": "<=",
                 },
                 {
                     "type": "global_state_reach",
-                    "threshold": {"extreme": 0, "standard": 1, "relaxed": 1},
+                    "threshold": {"strict": 0, "standard": 1, "relaxed": 1},
                     "comparison": "<=",
                 },
                 {
                     "type": "function_statements",
-                    "threshold": {"extreme": 8, "standard": 12, "relaxed": 16},
+                    "threshold": {"strict": 8, "standard": 12, "relaxed": 16},
                     "comparison": "<=",
                 },
             ],
             "typescript": [
                 {
                     "type": "cyclomatic_complexity",
-                    "threshold": {"extreme": 6, "standard": 8, "relaxed": 10},
+                    "threshold": {"strict": 6, "standard": 8, "relaxed": 10},
                     "comparison": "<=",
                 },
                 {
                     "type": "message_chain_depth",
-                    "threshold": {"extreme": 2, "standard": 2, "relaxed": 3},
+                    "threshold": {"strict": 2, "standard": 2, "relaxed": 3},
                     "comparison": "<=",
                 },
                 {
                     "type": "boolean_flag_parameters",
-                    "threshold": {"extreme": 0, "standard": 0, "relaxed": 1},
+                    "threshold": {"strict": 0, "standard": 0, "relaxed": 1},
                     "comparison": "<=",
                 },
                 {
                     "type": "global_state_reach",
-                    "threshold": {"extreme": 0, "standard": 1, "relaxed": 1},
+                    "threshold": {"strict": 0, "standard": 1, "relaxed": 1},
                     "comparison": "<=",
                 },
                 {
                     "type": "function_statements",
-                    "threshold": {"extreme": 8, "standard": 12, "relaxed": 16},
+                    "threshold": {"strict": 8, "standard": 12, "relaxed": 16},
                     "comparison": "<=",
                 },
             ],
@@ -183,36 +183,36 @@ PRESET_DEFINITIONS: Final[dict[PresetName, dict[str, Any]]] = {
             "python": [
                 {
                     "type": "source_lines_of_code",
-                    "threshold": {"extreme": 250, "standard": 400, "relaxed": 600},
+                    "threshold": {"strict": 250, "standard": 400, "relaxed": 600},
                     "comparison": "<=",
                 },
                 {
                     "type": "logical_lines_of_code",
-                    "threshold": {"extreme": 200, "standard": 300, "relaxed": 450},
+                    "threshold": {"strict": 200, "standard": 300, "relaxed": 450},
                     "comparison": "<=",
                 },
             ],
             "javascript": [
                 {
                     "type": "source_lines_of_code",
-                    "threshold": {"extreme": 250, "standard": 400, "relaxed": 600},
+                    "threshold": {"strict": 250, "standard": 400, "relaxed": 600},
                     "comparison": "<=",
                 },
                 {
                     "type": "logical_lines_of_code",
-                    "threshold": {"extreme": 200, "standard": 300, "relaxed": 450},
+                    "threshold": {"strict": 200, "standard": 300, "relaxed": 450},
                     "comparison": "<=",
                 },
             ],
             "typescript": [
                 {
                     "type": "source_lines_of_code",
-                    "threshold": {"extreme": 250, "standard": 400, "relaxed": 600},
+                    "threshold": {"strict": 250, "standard": 400, "relaxed": 600},
                     "comparison": "<=",
                 },
                 {
                     "type": "logical_lines_of_code",
-                    "threshold": {"extreme": 200, "standard": 300, "relaxed": 450},
+                    "threshold": {"strict": 200, "standard": 300, "relaxed": 450},
                     "comparison": "<=",
                 },
             ],
@@ -221,7 +221,7 @@ PRESET_DEFINITIONS: Final[dict[PresetName, dict[str, Any]]] = {
             "normalize_local_names": True,
             "normalize_constants": True,
             "min_count": 2,
-            "max_ratio": {"extreme": 0.04, "standard": 0.08, "relaxed": 0.12},
+            "max_ratio": {"strict": 0.04, "standard": 0.08, "relaxed": 0.12},
         },
     },
     PresetName.ARCHITECTURE: {
@@ -229,7 +229,7 @@ PRESET_DEFINITIONS: Final[dict[PresetName, dict[str, Any]]] = {
         "ignore_patterns": _DEFAULT_IGNORE_PATTERNS,
         "import_graph": {
             "forbid_cycles": True,
-            "max_stable_dependencies_violations": {"extreme": 0, "standard": 0, "relaxed": 2},
+            "max_stable_dependencies_violations": {"strict": 0, "standard": 0, "relaxed": 2},
         },
     },
     PresetName.TESTING: {
@@ -239,51 +239,51 @@ PRESET_DEFINITIONS: Final[dict[PresetName, dict[str, Any]]] = {
             "python": [
                 {
                     "type": "assertions_per_test",
-                    "threshold": {"extreme": 3, "standard": 5, "relaxed": 8},
+                    "threshold": {"strict": 3, "standard": 5, "relaxed": 8},
                     "comparison": "<=",
                 },
                 {
                     "type": "mock_call_assertions",
-                    "threshold": {"extreme": 0, "standard": 0, "relaxed": 1},
+                    "threshold": {"strict": 0, "standard": 0, "relaxed": 1},
                     "comparison": "<=",
                 },
                 {
                     "type": "big_literal_assertions",
-                    "threshold": {"extreme": 0, "standard": 0, "relaxed": 1},
+                    "threshold": {"strict": 0, "standard": 0, "relaxed": 1},
                     "comparison": "<=",
                 },
             ],
             "javascript": [
                 {
                     "type": "assertions_per_test",
-                    "threshold": {"extreme": 3, "standard": 5, "relaxed": 8},
+                    "threshold": {"strict": 3, "standard": 5, "relaxed": 8},
                     "comparison": "<=",
                 },
                 {
                     "type": "mock_call_assertions",
-                    "threshold": {"extreme": 0, "standard": 0, "relaxed": 1},
+                    "threshold": {"strict": 0, "standard": 0, "relaxed": 1},
                     "comparison": "<=",
                 },
                 {
                     "type": "big_literal_assertions",
-                    "threshold": {"extreme": 0, "standard": 0, "relaxed": 1},
+                    "threshold": {"strict": 0, "standard": 0, "relaxed": 1},
                     "comparison": "<=",
                 },
             ],
             "typescript": [
                 {
                     "type": "assertions_per_test",
-                    "threshold": {"extreme": 3, "standard": 5, "relaxed": 8},
+                    "threshold": {"strict": 3, "standard": 5, "relaxed": 8},
                     "comparison": "<=",
                 },
                 {
                     "type": "mock_call_assertions",
-                    "threshold": {"extreme": 0, "standard": 0, "relaxed": 1},
+                    "threshold": {"strict": 0, "standard": 0, "relaxed": 1},
                     "comparison": "<=",
                 },
                 {
                     "type": "big_literal_assertions",
-                    "threshold": {"extreme": 0, "standard": 0, "relaxed": 1},
+                    "threshold": {"strict": 0, "standard": 0, "relaxed": 1},
                     "comparison": "<=",
                 },
             ],

@@ -142,7 +142,7 @@ class TestProfileConfig:
         assert AntipastaConfig().profile == "standard"
 
     def test_accepts_known_profiles(self) -> None:
-        for name in ("extreme", "standard", "relaxed"):
+        for name in ("strict", "standard", "relaxed"):
             assert AntipastaConfig(profile=name).profile == name
 
     def test_rejects_unknown_profile(self) -> None:

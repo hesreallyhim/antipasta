@@ -125,7 +125,7 @@ def classify(
     """Trimodal altitude classification (see narrative-index.md).
 
     ``mixing_tolerance`` is the strictness dial: raw-computation weight a
-    narrator may carry before it counts as MIXED (0 = extreme profile).
+    narrator may carry before it counts as MIXED (0 = strict profile).
     """
     if payload["statements"] < TRIVIAL_FLOOR:
         return "trivial"
