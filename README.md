@@ -74,11 +74,11 @@ pricing.py          13   15   5.8     590    3     1  -1
 inventory.py         2    1   1.8      27    2     0   0
 --------------------------------------------------------
 TOTAL (2 files)                              5     1
-WORST               13   15   5.8     590
+EXTREME             13   15   5.8     590
 Δ vs previous run   -3   -3  -0.8    -131   +1    -1
 ```
 
-Each category has its own columns, sorted worst first, with `TOTAL` for the summed columns, `WORST` for the extremes, and the change since the previous run. The category ids are `loc`, `complexity`, `solid`, `maintainability`, `test`, `vcs` and `experimental`; the flag is repeatable, and a `focus:` list in the configuration sets a standing selection. The selection also carries into the snapshot and the dashboard.
+Each category has its own columns, sorted by the column that matters most for that category, with `TOTAL` for the summed columns, `EXTREME` for the highest value in each column (the lowest where a lower value is the one to act on, such as the maintainability index), and the change since the previous run. The category ids are `loc`, `complexity`, `solid`, `maintainability`, `test`, `vcs` and `experimental`; the flag is repeatable, and a `focus:` list in the configuration sets a standing selection. The selection also carries into the snapshot and the dashboard.
 
 Other options: `--top N` lists the N most complex functions; `--by directory` or `--by module` groups the table by folder or Python package; `-e PATTERN` excludes files for one run; `-q` suppresses progress output.
 

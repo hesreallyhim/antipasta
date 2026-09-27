@@ -203,7 +203,7 @@ class TestNameClarity:
         report = next(r for r in reports if r.subject == "junky")
         clarity = next(m for m in report.metrics if m.metric_type.value == "name_clarity")
         assert clarity.value < 0.4
-        assert "fn_hlpr" in (clarity.details or {})["worst"]
+        assert "fn_hlpr" in (clarity.details or {})["unclear_names"]
 
     def test_project_anchor_words_pass(self, tmp_path: Path) -> None:
         # "quix" is not English — but it IS this project's name, so the

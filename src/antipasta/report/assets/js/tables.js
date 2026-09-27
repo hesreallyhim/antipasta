@@ -192,11 +192,11 @@ function collectToSimplify() {
   return rows;
 }
 function renderToSimplify() {
-  byId("worst-section").hidden = !isShown("complexity");
+  byId("simplify-section").hidden = !isShown("complexity");
   const all = collectToSimplify(), rows = all.slice(0, 50);
-  byId("worst-total").textContent = topCountLabel(all.length, 50);
+  byId("simplify-total").textContent = topCountLabel(all.length, 50);
   const cols = withBarScales([COL.pressure, COL.name, COL.path, COL.line, COL.cyc, COL.cog, COL.volume], rows);
-  renderSortableTable(byId("worst-table"), cols, rows, openRowFile);
+  renderSortableTable(byId("simplify-table"), cols, rows, openRowFile);
 }
 
 // ===== what moved (baseline dumbbell) ====================================

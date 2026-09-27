@@ -17,7 +17,7 @@ from antipasta.core.model.violations import FileReport, Violation
 from antipasta.core.store.snapshot import (
     SCHEMA_VERSION,
     build_snapshot,
-    collect_worst_functions,
+    collect_most_complex_functions,
 )
 from antipasta.core.store.treemap import TREEMAP_ROOT_ID, build_treemap_nodes
 from antipasta.report import render_report
@@ -206,7 +206,7 @@ class TestTreemapNodes:
 
         The treemap's directory rectangles are data, not just structure: a
         reviewer hovering `report/assets/` should see the subtree's totals and
-        its worst file per metric (max is the threshold-meaningful aggregate).
+        its peak file per metric (max is the threshold-meaningful aggregate).
         """
         files = self._files("report/assets/a.py", "report/assets/b.py", "report/html.py")
         files[0]["metrics"]["cyclomatic_complexity"] = 12.0
@@ -218,8 +218,8 @@ class TestTreemapNodes:
         assert assets["files"] == 2
         assert assets["value"] == 20.0
         assert assets["violations"] == 1
-        worst = assets["metrics_max"]["cyclomatic_complexity"]
-        assert worst == {"value": 12.0, "path": "report/assets/a.py"}
+        peak = assets["metrics_max"]["cyclomatic_complexity"]
+        assert peak == {"value": 12.0, "path": "report/assets/a.py"}
 
         report = nodes["report"]["aggregate"]
         assert report["files"] == 3
@@ -238,7 +238,7 @@ class TestTreemapNodes:
         assert nodes[0]["parent"] is None
 
 
-class TestCollectWorstFunctions:
+class TestCollectMostComplexFunctions:
     """Tests for the --top ranking."""
 
     def test_ranked_by_max_of_cyclomatic_and_cognitive(self) -> None:
@@ -262,7 +262,7 @@ class TestCollectWorstFunctions:
                 }
             ]
         }
-        rows = collect_worst_functions(snapshot, 10)
+        rows = collect_most_complex_functions(snapshot, 10)
         assert [r["name"] for r in rows] == ["high", "low"]
         assert rows[0]["score"] == 20.0
 
@@ -279,7 +279,7 @@ class TestCollectWorstFunctions:
                 }
             ]
         }
-        assert len(collect_worst_functions(snapshot, 2)) == 2
+        assert len(collect_most_complex_functions(snapshot, 2)) == 2
 
 
 class TestRenderReport:

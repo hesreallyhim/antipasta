@@ -76,7 +76,7 @@ Rows in the `Experimental` category are computed only when the feature is enable
 | `change_coupling` | VCS | File pair | `>= 3` | None | Any | Git history | git plus custom | Number of commits in which a file pair changed together. |
 | `maintainability_index` | Maintainability | File | `0..100` | `>= 50` in generated Python config | Python | None | Radon | Composite maintainability score from complexity, size, and Halstead data. |
 | `single_responsibility_index` | SOLID | Class | `>= 0` | None | Python, JS/TS | None | Custom | Excess cohesion components (beyond one) weighted by method complexity and class size; zero for cohesive classes and interfaces. |
-| `hotspot` | Maintainability | File | `>= 0` | None | Any | Git history and report snapshot with complexity for the file | git plus custom | Code churn multiplied by worst cyclomatic complexity from a snapshot. |
+| `hotspot` | Maintainability | File | `>= 0` | None | Any | Git history and report snapshot with complexity for the file | git plus custom | Code churn multiplied by the file's peak cyclomatic complexity from a snapshot. |
 
 ## Custom Metric Computation Notes
 
@@ -120,7 +120,7 @@ Rows in the `Experimental` category are computed only when the feature is enable
 - `big_literal_assertions`: in test-looking files, counts assertions whose expression contains dict/list/set/tuple literals of at least eight entries.
 - `code_churn`: mines `git log --numstat --no-merges` for the selected window and sums added plus deleted lines per file. Only files the configuration would analyze count (source extensions minus ignore patterns and gitignore), so documentation and generated artifacts do not dominate.
 - `change_coupling`: counts co-commit pairs and reports pairs meeting the fixed support floor of three commits. Commits touching more than `--max-commit-files` source files (default 20) add to churn but not to coupling, since a bulk rename or reformat co-changes everything with everything.
-- `hotspot`: joins mined churn to worst per-file cyclomatic complexity from a saved report snapshot and multiplies them.
+- `hotspot`: joins mined churn to peak per-file cyclomatic complexity from a saved report snapshot and multiplies them.
 - `test_churn_ratio`: divides mined test-file churn by mined source-file churn for the selected history window.
 - `co_churn_multiplicity`: records test files touched in each source-touching commit and reports their median.
 - `suite_redundancy_index`: loads coverage.py dynamic contexts, greedily selects tests covering all observed lines, and computes `1 - cover_size / test_count`.

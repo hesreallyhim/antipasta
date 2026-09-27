@@ -89,7 +89,7 @@ class SnapshotDiff:
 
     @property
     def regressions(self) -> list[FunctionDelta]:
-        """Functions that got worse, new violations first, worst delta first."""
+        """Functions whose complexity rose, new violations first, largest increase first."""
         worse = [fd for fd in self.function_deltas if fd.score_delta > 0 or fd.new_violation]
         return sorted(worse, key=lambda fd: (not fd.new_violation, -fd.score_delta, fd.path))
 

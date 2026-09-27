@@ -267,7 +267,7 @@ class TestFunctionDeltas:
         assert fd.functions_added == ["new_name"]
         assert fd.functions_removed == ["old_name"]
 
-    def test_sorted_by_worst_regression_first(self) -> None:
+    def test_sorted_by_largest_regression_first(self) -> None:
         """function_deltas orders by descending score delta."""
         old = _snapshot([
             _file(

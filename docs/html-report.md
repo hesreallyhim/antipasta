@@ -6,9 +6,9 @@
 
 - A hero card with the overall health score and grade, a one-sentence summary, and the weakest category.
 - Four KPI cards: files analyzed, "Over threshold" (the count of measurements past their threshold, and how many files they fall in), the hotspot (the one file carrying the most of them), and the share of files with nothing over threshold.
-- "Where to start": files with something over threshold and the worst project-scope units, ranked by severity times reach, each with a clause saying which metric would move the most. Clicking a file opens its detail panel.
+- "Where to start": files with something over threshold and the project-scope units furthest past their thresholds, ranked by severity times reach, each with a clause saying which metric would move the most. Clicking a file opens its detail panel.
 - One panel per metric category that has data. The categories are the Category column of [`supported_metrics.md`](supported_metrics.md) (Lines of code, Complexity, SOLID, Maintainability, Test quality, VCS, Experimental). A category with data but no threshold reads "no threshold". Categories with no data are not given panels; they appear as one line under the grid naming what input each needs.
-- A treemap of the analysis root. Tile area is source lines of code, tile color is the selected metric, and a badge marks files with something over threshold. Hovering shows the file's canonical metrics; hovering a directory shows its aggregate and worst file. When SOLID is focused the treemap gives way to a force-directed module dependency graph, since coupling and instability are relational and do not aggregate by area; packages collapse and expand for a layered drill-down, and a main-sequence plot sits beside it.
+- A treemap of the analysis root. Tile area is source lines of code, tile color is the selected metric, and a badge marks files with something over threshold. Hovering shows the file's canonical metrics; hovering a directory shows its aggregate and the file with the highest value for the selected metric. When SOLID is focused the treemap gives way to a force-directed module dependency graph, since coupling and instability are relational and do not aggregate by area; packages collapse and expand for a layered drill-down, and a main-sequence plot sits beside it.
 - An architecture watchlist of modules far from the main sequence, beside the map.
 - A file detail panel with the file's metrics, its measurements over threshold, and a sortable function table.
 - "Functions to simplify": the most complex functions across the codebase.
@@ -26,7 +26,7 @@ Every threshold the page applies comes from the snapshot's `gates` block, which 
 
 ## The health model
 
-Health is computed in the browser from the snapshot. Each scored category turns its thresholded measurements into "pressure" values (value divided by threshold, inverted for higher-is-better metrics), and the category score combines the share of units over threshold, how close the rest sit to it, and the worst excess. The overall score is a weighted mean of the scored categories; categories without thresholded data drop out of the weighting rather than counting as perfect. The weights, proximity band, and soft caps for project metrics without thresholds are constants at the top of `assets/js/scoring.js`. Moving this model into Python is recorded in [`proposals.md`](proposals.md).
+Health is computed in the browser from the snapshot. Each scored category turns its thresholded measurements into "pressure" values (value divided by threshold, inverted for higher-is-better metrics), and the category score combines the share of units over threshold, how close the rest sit to it, and how far past the threshold the furthest unit is. The overall score is a weighted mean of the scored categories; categories without thresholded data drop out of the weighting rather than counting as perfect. The weights, proximity band, and soft caps for project metrics without thresholds are constants at the top of `assets/js/scoring.js`. Moving this model into Python is recorded in [`proposals.md`](proposals.md).
 
 ## Comparing runs
 

@@ -19,7 +19,7 @@ from antipasta.core.store.snapshot_diff import (
 def format_diff_summary(
     snapshot_diff: SnapshotDiff, *, baseline_label: str, epsilon: float = DEFAULT_EPSILON
 ) -> str:
-    """Format the full delta summary, worst regressions first."""
+    """Format the full delta summary, largest regressions first."""
     header = f"=== Baseline diff vs {baseline_label} ==="
     if snapshot_diff.is_empty:
         return f"{header}\nNo differences above epsilon ({epsilon:g})."
@@ -29,7 +29,7 @@ def format_diff_summary(
         _format_violations("New violations", snapshot_diff.violation_changes.added),
         _format_violations("Resolved violations", snapshot_diff.violation_changes.removed),
         _format_functions(
-            "Regressed functions (worst first, * = new violation)",
+            "Regressed functions (largest increase first, * = new violation)",
             snapshot_diff.regressions,
         ),
         _format_functions("Improved functions", snapshot_diff.improvements),

@@ -46,8 +46,8 @@ _HEADLINE_IDS = [
     "focus-bar",
     "cat-grid",
     "archlist",
-    "worst-total",
-    "worst-table",
+    "simplify-total",
+    "simplify-table",
     "foot",
 ]
 

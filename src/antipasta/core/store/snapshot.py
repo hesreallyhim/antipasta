@@ -244,8 +244,8 @@ def _build_language_coverage(files: list[dict[str, Any]]) -> dict[str, list[str]
     return {language: sorted(metrics) for language, metrics in sorted(coverage.items())}
 
 
-def collect_worst_functions(snapshot: dict[str, Any], limit: int) -> list[dict[str, Any]]:
-    """Rank functions by ``max(cyclomatic, cognitive)`` complexity, worst first.
+def collect_most_complex_functions(snapshot: dict[str, Any], limit: int) -> list[dict[str, Any]]:
+    """Rank functions by ``max(cyclomatic, cognitive)`` complexity, highest first.
 
     Functions with neither complexity metric are excluded.  Ties are broken
     by path/name for deterministic output.

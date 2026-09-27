@@ -199,11 +199,11 @@ function dirTooltipTable(agg, selectedMetric) {
   ttRow(table, "Files", String(agg.files));
   ttRow(table, "Total size", `${fmt(agg.value)} lines`);
   if (agg.violations > 0) ttRow(table, "Violations", String(agg.violations));
-  const worstKey = concreteMetric(selectedMetric);
-  const worst = agg.metrics_max ? agg.metrics_max[worstKey] : undefined;
-  if (worst) {
-    ttRow(table, `Worst ${metricLabel(worstKey).toLowerCase()}`, `${fmt(worst.value)} — ${baseName(worst.path)}`,
-      isOverThreshold(worstKey, worst.value, languageOfPath(worst.path)));
+  const peakKey = concreteMetric(selectedMetric);
+  const peak = agg.metrics_max ? agg.metrics_max[peakKey] : undefined;
+  if (peak) {
+    ttRow(table, `Highest ${metricLabel(peakKey).toLowerCase()}`, `${fmt(peak.value)} — ${baseName(peak.path)}`,
+      isOverThreshold(peakKey, peak.value, languageOfPath(peak.path)));
   }
   return table;
 }

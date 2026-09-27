@@ -23,7 +23,7 @@ from antipasta.cli.report.measures import (
 from antipasta.cli.report.table_layout import Column, Getter, Row, render_table, summarize
 from antipasta.cli.report.table_overview import Context, overview
 from antipasta.core.model.taxonomy import CATEGORY_IDS, focused_categories
-from antipasta.core.store.snapshot import collect_worst_functions
+from antipasta.core.store.snapshot import collect_most_complex_functions
 
 # ----------------------------------------------------------------------------
 # one table per category
@@ -36,7 +36,7 @@ class CategoryTable:
     title: str
     columns: tuple[Column, ...]
     unit: str  # "file" or "module"
-    ascending: bool = False  # rows sort by the first column, worst first
+    ascending: bool = False  # sort ascending when a low first-column value is the one to act on
 
 
 def _col(
@@ -188,7 +188,7 @@ def _module_rows(
 
 
 def _sorted(rows: list[Row], ascending: bool) -> list[Row]:
-    """Worst first by the first column; rows without a value go last, then by name."""
+    """Sort by the first column, the row to act on first; rows without a value go last, by name."""
 
     def key(row: Row) -> tuple[bool, float, str]:
         value = row.values[0]
@@ -209,11 +209,11 @@ def _change_row(
     rows: list[Row], previous_rows: list[Row], columns: tuple[Column, ...]
 ) -> tuple[list[float | None], float]:
     """Per-column change of the summary (sum or extreme) and of the over-threshold total."""
-    now_t, now_w = summarize(rows, columns)
-    old_t, old_w = summarize(previous_rows, columns)
+    now_t, now_e = summarize(rows, columns)
+    old_t, old_e = summarize(previous_rows, columns)
     values: list[float | None] = []
-    for column, nt, nw, ot, ow in zip(columns, now_t, now_w, old_t, old_w, strict=True):
-        now, old = (nt, ot) if column.total == "sum" else (nw, ow)
+    for column, nt, ne, ot, oe in zip(columns, now_t, now_e, old_t, old_e, strict=True):
+        now, old = (nt, ot) if column.total == "sum" else (ne, oe)
         values.append(now - old if now is not None and old is not None else None)
     over_change = sum(r.over_count for r in rows) - sum(r.over_count for r in previous_rows)
     return values, over_change
@@ -291,7 +291,7 @@ def _function_label(row: dict[str, Any]) -> str:
 
 def format_top_functions(snapshot: dict[str, Any], limit: int) -> str:
     """The N most complex functions, ranked by the larger of cyclomatic and cognitive."""
-    rows = collect_worst_functions(snapshot, limit)
+    rows = collect_most_complex_functions(snapshot, limit)
     if not rows:
         return "No function-level complexity data available."
     columns = (

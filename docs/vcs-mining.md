@@ -8,7 +8,7 @@ A single `git log --numstat` over a time window (`--window`, default 90 days) yi
 
 - `code_churn` per file: lines added plus deleted, and the commit count.
 - `change_coupling`: files that change together, measured as co-commit support. This is the strongest coupling signal static analysis cannot see.
-- `hotspot`: churn multiplied by the file's worst cyclomatic complexity. Complexity is joined from a report snapshot supplied with `--snapshot`, so no re-analysis happens.
+- `hotspot`: churn multiplied by the file's peak cyclomatic complexity. Complexity is joined from a report snapshot supplied with `--snapshot`, so no re-analysis happens.
 - `test_churn_ratio`: test lines changed per source line changed.
 - `co_churn_multiplicity`: the median number of test files touched per commit that touches source. This measures, from history, how many tests move when the source moves.
 

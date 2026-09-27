@@ -31,7 +31,7 @@ function gateFor(metricKey, language) {
 
 // ===== health tunables ===================================================
 const HEALTH_WEIGHTS = { complexity: .34, solid: .24, maintainability: .18, loc: .12, experimental: .12 };
-const SEV_W = { viol: 0.55, prox: 0.30, worst: 0.15 };
+const SEV_W = { viol: 0.55, prox: 0.30, excess: 0.15 };
 const PROX_LO = 0.70, PROX_HI = 1.00;
 const SOFT = {
   // SRI is zero for cohesive classes; above the cap means a heavy split.
@@ -170,7 +170,7 @@ function violationTotals() {
   return { total, affected, within: totalFiles - affected };
 }
 // File carrying the most violations, tie-broken by composite pressure.
-function worstHotspot() {
+function topHotspot() {
   let best = null;
   files.forEach((f, i) => {
     const cand = { i, file: f, ...fileRisk(f) };
@@ -261,8 +261,8 @@ function categoryHealth(P) {
   if (n === 0) return { health: null, n: 0 };
   const violationRate = units.filter((p) => p > 1).length / n;
   const proximity = units.reduce((s, p) => s + clamp((p - PROX_LO) / (PROX_HI - PROX_LO), 0, 1), 0) / n;
-  const worstExcess = clamp(Math.max(...units) - 1, 0, 1);
-  const severity = clamp(SEV_W.viol * violationRate + SEV_W.prox * proximity + SEV_W.worst * worstExcess, 0, 1);
+  const peakExcess = clamp(Math.max(...units) - 1, 0, 1);
+  const severity = clamp(SEV_W.viol * violationRate + SEV_W.prox * proximity + SEV_W.excess * peakExcess, 0, 1);
   return { health: Math.round(100 * (1 - severity)), n };
 }
 

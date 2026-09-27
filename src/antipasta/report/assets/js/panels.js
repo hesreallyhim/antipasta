@@ -109,7 +109,7 @@ function heroSummaryBaseline(summary) {
   if (baseline.violations_added > 0) summary.append(`${baseline.violations_added} newly over threshold.`);
 }
 function heroSummaryScored(summary, t) {
-  const hot = worstHotspot();
+  const hot = topHotspot();
   const { total: totalV, affected, within } = violationTotals();
   const band = t === "good" ? "A healthy codebase" : t === "warn" ? "A codebase worth watching" : "A codebase under real pressure";
   summary.append(`${band} — ${within} of ${totalFiles} files within thresholds`);
@@ -129,10 +129,10 @@ function renderHeroSummary(t) {
   else heroSummaryScored(summary, t);
 }
 function renderHeroTrend() {
-  const worstCat = CATS.filter((c) => isShown(c.id)).map((c) => ({ c, h: HEALTH[c.id].health }))
+  const lowestCat = CATS.filter((c) => isShown(c.id)).map((c) => ({ c, h: HEALTH[c.id].health }))
     .filter((x) => x.h !== null).sort((a, b) => a.h - b.h)[0];
-  byId("hero-trend").textContent = worstCat
-    ? `weakest area: ${worstCat.c.name} (${worstCat.h}/100 · ${grade(worstCat.h)})`
+  byId("hero-trend").textContent = lowestCat
+    ? `lowest-scoring area: ${lowestCat.c.name} (${lowestCat.h}/100 · ${grade(lowestCat.h)})`
     : "no measured categories";
 }
 function renderHero() {
@@ -170,7 +170,7 @@ function violationsKpiCard() {
   return comparing() ? deltaViolationsKpiCard() : thresholdViolationsKpiCard();
 }
 function hotspotKpiCard() {
-  const hot = worstHotspot();
+  const hot = topHotspot();
   if (!hot) return kpiCard("Primary hotspot", "—", "no files", "none");
   const frac = clamp((hot.p - 0.7) / 0.8, 0, 1);
   const st = fileSeverity(hot.vc, hot.p);
@@ -205,12 +205,12 @@ function renderKPIs() {
 // file-level metric "lines of code 1,300 (threshold 1,000)".
 function stepClause(type, vs) {
   const low = String(vs[0].comparison).startsWith(">");
-  const worst = vs.reduce((a, b) => ((low ? b.value < a.value : b.value > a.value) ? b : a));
+  const peak = vs.reduce((a, b) => ((low ? b.value < a.value : b.value > a.value) ? b : a));
   const label = metricLabel(type).toLowerCase();
-  if (!worst.function) return `${label} ${fmt(worst.value)} (threshold ${fmt(worst.threshold)})`;
+  if (!peak.function) return `${label} ${fmt(peak.value)} (threshold ${fmt(peak.threshold)})`;
   const lead = vs.length === 1 ? "1 function over the " : `${vs.length} functions over the `;
   const largest = vs.length === 1 ? "" : "largest ";
-  return `${lead}${label} threshold, ${largest}${worst.function} at ${fmt(worst.value)}`;
+  return `${lead}${label} threshold, ${largest}${peak.function} at ${fmt(peak.value)}`;
 }
 // What would move the needle for a file: one clause per metric over threshold, most first.
 function fileNextStep(f) {

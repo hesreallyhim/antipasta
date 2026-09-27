@@ -19,7 +19,7 @@ from antipasta.cli.report.measures import (
     project_over_count,
 )
 from antipasta.core.model.taxonomy import CATEGORY_IDS, METRIC_CATEGORIES
-from antipasta.core.store.snapshot import collect_worst_functions
+from antipasta.core.store.snapshot import collect_most_complex_functions
 
 
 @dataclass
@@ -45,11 +45,11 @@ class _Summary:
     name: str
     units: int
     over: int
-    worst: str
+    where: str
     delta: float | None = None
 
 
-def _worst_file(snapshot: dict[str, Any], metric: str, label: str, lowest: bool = False) -> str:
+def _extreme_file(snapshot: dict[str, Any], metric: str, label: str, lowest: bool = False) -> str:
     best: tuple[float, str] | None = None
     for entry in snapshot.get("files", []):
         value = num(entry.get("metrics", {}).get(metric))
@@ -63,8 +63,8 @@ def _worst_file(snapshot: dict[str, Any], metric: str, label: str, lowest: bool 
     return f"{best[1]} ({label} {shown})"
 
 
-def _worst_function(snapshot: dict[str, Any]) -> str:
-    rows = collect_worst_functions(snapshot, 1)
+def _extreme_function(snapshot: dict[str, Any]) -> str:
+    rows = collect_most_complex_functions(snapshot, 1)
     if not rows:
         return ""
     row = rows[0]
@@ -76,7 +76,7 @@ def _worst_function(snapshot: dict[str, Any]) -> str:
     return f"{row['name']}  {row['path']}:{row['line']} ({detail})"
 
 
-def _worst_module(snapshot: dict[str, Any]) -> str:
+def _extreme_module(snapshot: dict[str, Any]) -> str:
     get = project_metric("distance_from_main_sequence")
     best: tuple[float, str] | None = None
     for entry in snapshot.get("project", []):
@@ -124,11 +124,13 @@ def _over_in(snapshot: dict[str, Any], gates: dict[str, Any], cid: str) -> int:
     return int(files + project)
 
 
-_WORST: dict[str, Callable[[dict[str, Any]], str]] = {
-    "loc": lambda s: _worst_file(s, "lines_of_code", "lines"),
-    "complexity": _worst_function,
-    "maintainability": lambda s: _worst_file(s, "maintainability_index", "MI", lowest=True),
-    "solid": _worst_module,
+# The "Where" column: for each category, the unit whose value stands out most,
+# as a locator to open first.
+_WHERE: dict[str, Callable[[dict[str, Any]], str]] = {
+    "loc": lambda s: _extreme_file(s, "lines_of_code", "lines"),
+    "complexity": _extreme_function,
+    "maintainability": lambda s: _extreme_file(s, "maintainability_index", "MI", lowest=True),
+    "solid": _extreme_module,
 }
 
 
@@ -143,9 +145,9 @@ def _summaries(ctx: Context) -> list[_Summary]:
         delta = None
         if ctx.previous is not None:
             delta = float(over - _over_in(ctx.previous, ctx.gates, cid))
-        worst_of = _WORST.get(cid)
-        worst = worst_of(ctx.snapshot) if worst_of else ""
-        measured.append(_Summary(name, units, over, worst, delta))
+        locate = _WHERE.get(cid)
+        where = locate(ctx.snapshot) if locate else ""
+        measured.append(_Summary(name, units, over, where, delta))
     return measured
 
 
@@ -166,7 +168,7 @@ def _overview_table(summaries: list[_Summary], ctx: Context) -> list[str]:
     over_w = max(len("Over"), *(len(str(s.over)) for s in summaries))
     delta_w = max(len("Δ"), *(len(_delta_text(s.delta)) for s in summaries))
 
-    def line(name: str, units: str, over: str, delta: str, worst: str, hot: bool = False) -> str:
+    def line(name: str, units: str, over: str, delta: str, where: str, hot: bool = False) -> str:
         cells = [
             name.ljust(name_w),
             units.rjust(units_w),
@@ -174,14 +176,14 @@ def _overview_table(summaries: list[_Summary], ctx: Context) -> list[str]:
         ]
         if has_change:
             cells.append(delta.rjust(delta_w))
-        cells.append(worst)
+        cells.append(where)
         return "  ".join(cells).rstrip()
 
     header = line("Category", "Units", "Over", "Δ", "Where")
     rule = "-" * len(header)
     lines = [header, rule]
     lines.extend(
-        line(s.name, str(s.units), str(s.over), _delta_text(s.delta), s.worst, s.over > 0)
+        line(s.name, str(s.units), str(s.over), _delta_text(s.delta), s.where, s.over > 0)
         for s in summaries
     )
     total_over = sum(s.over for s in summaries)
@@ -195,18 +197,18 @@ def _overview_table(summaries: list[_Summary], ctx: Context) -> list[str]:
 
 def _file_pressure(entry: dict[str, Any], language_gates: dict[str, Any]) -> tuple[float, str]:
     """The measurement furthest past its threshold in a file, as (ratio, description)."""
-    worst: tuple[float, str] = (0.0, "")
+    highest: tuple[float, str] = (0.0, "")
     for metric, value, gate, function in gated_measurements(entry, language_gates):
         threshold = float(gate["threshold"]) or 1.0
         higher_is_better = gate["comparison"] in (">=", ">")
         ratio = (threshold / value if value else 2.0) if higher_is_better else value / threshold
-        if ratio > worst[0]:
+        if ratio > highest[0]:
             where = f" in {function}" if function else ""
-            worst = (
+            highest = (
                 ratio,
                 f"{metric.replace('_', ' ')} {value:g}{where} (threshold {threshold:g})",
             )
-    return worst
+    return highest
 
 
 def _where_to_start(ctx: Context, limit: int = 5) -> list[str]:

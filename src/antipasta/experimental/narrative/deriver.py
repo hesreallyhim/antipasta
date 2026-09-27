@@ -201,12 +201,12 @@ def _clarity_row(
             value=1.0,
         )
     mean = sum(score for score, _ in scored) / len(scored)
-    worst = [name for score, name in sorted(scored)[:5] if score < 0.7]
+    unclear = [name for score, name in sorted(scored)[:5] if score < 0.7]
     return MetricResult(
         file_path=_subject_path(module),
         metric_type=MetricType.NAME_CLARITY,
         value=round(mean, 4),
-        details={"worst": worst} if worst else None,
+        details={"unclear_names": unclear} if unclear else None,
     )
 
 

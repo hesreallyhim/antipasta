@@ -144,7 +144,7 @@ def test_empty_snapshot() -> None:
 # focused tables
 
 
-def test_focused_table_has_the_category_columns_sorted_worst_first() -> None:
+def test_focused_table_has_the_category_columns_sorted_by_the_first_column() -> None:
     output = format_snapshot_table(
         _snapshot(_file("small.py", 30, 3, 80), _file("big.py", 120, 12, 40), focus=["loc"])
     )
@@ -155,7 +155,7 @@ def test_focused_table_has_the_category_columns_sorted_worst_first() -> None:
     assert table.order("small.py", "big.py") == ["big.py", "small.py"]
     assert int(table["TOTAL", "Lines"]) == 150
     assert int(table["TOTAL", "Over"]) == 1
-    assert "WORST" not in output  # every lines-of-code column is a sum
+    assert "EXTREME" not in output  # every lines-of-code column is a sum
 
 
 def test_maintainability_sorts_lowest_first_and_reports_the_extreme() -> None:
@@ -166,7 +166,7 @@ def test_maintainability_sorts_lowest_first_and_reports_the_extreme() -> None:
     )
     table = Table(output, "Name")
     assert table.order("fine.py", "rough.py") == ["rough.py", "fine.py"]
-    assert float(table["WORST", "MI"]) == 40.0
+    assert float(table["EXTREME", "MI"]) == 40.0
 
 
 def test_two_focused_categories_render_two_tables_in_taxonomy_order() -> None:
@@ -193,7 +193,7 @@ def test_focused_table_change_row_reports_sums_and_extremes() -> None:
     before = _snapshot(_file("a.py", 120, 12, 55))
     table = Table(format_snapshot_table(now, previous=before), "Name")
     assert "Δ" in table.columns
-    assert table["Δ vs", "Cyc"] == "+2"  # worst cyclomatic rose
+    assert table["Δ vs", "Cyc"] == "+2"  # the file's peak cyclomatic rose
     assert table["Δ vs", "Fns"] == "+1"  # one more function
     assert table["Δ vs", "Over"] == "0"  # a.py was already over its threshold
     assert table["a.py", "Δ"] == "0"
