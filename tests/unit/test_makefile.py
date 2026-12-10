@@ -72,12 +72,12 @@ def _workflow_tools(tmp_path: Path) -> dict[str, str]:
         "    log.write(json.dumps(sys.argv[1:]) + '\\n')\n"
         "if step == 'pytest':\n"
         "    pathlib.Path('.coverage/.coverage').write_text('coverage data')\n"
-        "if step == 'antipasta':\n"
-        "    output = sys.argv[sys.argv.index('-o') + 1]\n"
-        "    pathlib.Path(output).write_text('fresh dashboard')\n"
         "if pathlib.Path('fail-step').exists():\n"
         "    if pathlib.Path('fail-step').read_text() == step:\n"
         "        sys.exit(7)\n"
+        "if step == 'antipasta':\n"
+        "    output = sys.argv[sys.argv.index('-o') + 1]\n"
+        "    pathlib.Path(output).write_text('fresh dashboard')\n"
     )
     return {
         variable: shlex.join([sys.executable, str(script), name])
@@ -166,16 +166,12 @@ def test_dashboard_report_paths_and_focus_can_be_overridden(tmp_path: Path, targ
     )
     assert result.returncode == 0, result.stdout + result.stderr
     arguments = _steps(tmp_path)[-1]
-    expected_output = "my dashboard.html"
-    if target == "check-dashboard":
-        assert arguments[4].startswith("my dashboard.html.tmp.")
-        expected_output = arguments[4]
     assert arguments == [
         "antipasta",
         "my source",
         "--html",
         "-o",
-        expected_output,
+        "my dashboard.html",
         "--focus",
         "loc",
         "--focus",
@@ -192,4 +188,3 @@ def test_dashboard_analysis_failure_fails_workflow(tmp_path: Path) -> None:
     assert result.returncode != 0
     assert _steps(tmp_path)[-1][0] == "antipasta"
     assert report.read_text() == "previous dashboard"
-    assert not list(tmp_path.glob("antipasta-report.html.tmp.*"))

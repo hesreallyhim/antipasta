@@ -10,6 +10,7 @@
 | [metrics-design.md](metrics-design.md) | Design notes for cohesion, the import graph, duplication, tree shape |
 | [experimental_metrics.md](experimental_metrics.md) | The opt-in narrative index family |
 | [report-formats.md](report-formats.md) | Output discipline, the terminal report, snapshot keys, treemap nodes, diffs |
+| [dashboard-workflow.md](dashboard-workflow.md) | Regenerate a dashboard in your project after checks, through a Makefile or pre-commit |
 | [html-report.md](html-report.md) | What the page shows, focus, thresholds, the health model, where the code lives |
 | [caching.md](caching.md) | The metric cache and the previous-run snapshot |
 | [test-health.md](test-health.md) | Static test smells, coverage-matrix analytics |

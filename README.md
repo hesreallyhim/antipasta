@@ -92,13 +92,13 @@ antipasta --html --open
 
 It shows a health score and grade, the files with the most measurements over threshold, one panel per metric category, a treemap (tile area is source lines, tile color is the selected metric), sortable per-function tables, and a module dependency graph when SOLID is focused. Files are colored in Healthy, Watch and Critical bands by how far past their thresholds they sit. The health model and the page layout are described in [`docs/html-report.md`](docs/html-report.md).
 
-For this development checkout, `make check-dashboard` runs lint, types and tests with coverage, then updates the dashboard after they pass. Reload the open page to see the new run. To start focused on file size and complexity:
+Keep the dashboard current in any project by adding Antipasta after that project's checks. For a Python project using pytest and pytest-cov, for example:
 
 ```bash
-make check-dashboard REPORT_ARGS="--focus loc --focus complexity"
+venv/bin/pytest --cov=src && venv/bin/antipasta . --html --focus loc --focus complexity
 ```
 
-The [local dashboard workflow](docs/html-report.md) explains output paths and pre-commit integration.
+Reload the open dashboard after each successful run. Antipasta replaces the report only after it has finished writing the new file. The [dashboard workflow guide](docs/dashboard-workflow.md) provides a reusable Makefile and pre-commit setup for your repository; it does not require an Antipasta source checkout.
 
 ## Comparing runs
 

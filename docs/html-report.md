@@ -34,11 +34,9 @@ With `--baseline PATH` the page opens in delta view: tiles are colored by change
 
 ## Refresh after local checks
 
-In this repository, `make check-dashboard` runs lint, typing, and pytest coverage checks before regenerating `antipasta-report.html`. Run `make install-dev` once to prepare the environment. Keep the dashboard open and reload it after a successful run; no server is required. The generated file replaces the previous report only after analysis succeeds. If a check or analysis fails, the previous report remains, with its original generation timestamp. The coverage HTML is separate at `htmlcov/index.html`; the dashboard continues to describe source measurements rather than importing the pytest coverage report.
+Add `antipasta . --html --focus loc --focus complexity` after your project's checks to keep its dashboard current. The CLI writes the new report to a temporary sibling file and replaces the final output only after writing succeeds. A failed analysis or write leaves an existing report intact. Keep the final file open in a browser and reload it after successful runs; no server is required. Its generation timestamp identifies the analysis being displayed.
 
-`REPORT_PATH`, `REPORT_OUTPUT`, and `REPORT_ARGS` customize the report. For example, `make check-dashboard REPORT_ARGS='--focus loc --focus complexity'` opens the next report focused on those categories. The initial focus can still be overridden by an existing URL hash or a saved browser selection; clear those or use the focus controls if needed. A manual pre-commit hook is included, with automatic commit-time setup described in [CONTRIBUTING](../CONTRIBUTING.md#refresh-the-dashboard-after-local-checks).
-
-`REPORT_ARGS` is for analysis selection options such as `--focus` and `--exclude`. The refresh target owns the output path: use `REPORT_OUTPUT` rather than `-o`, and open the final file separately rather than passing `--open`. Use the CLI directly for `--save-baseline`, which writes a sidecar named after its output.
+The [dashboard workflow guide](dashboard-workflow.md) includes an ordered Makefile recipe, pre-commit integration, and guidance for other test runners. These integrations work in repositories that use Antipasta as a dependency. The dashboard describes source measurements; pytest coverage remains a separate artifact.
 
 ## Where the code lives
 

@@ -84,10 +84,7 @@ check-dashboard:  ## Check code and coverage, then refresh the HTML dashboard (r
 	$(RUFF) check --no-fix src/antipasta tests
 	$(MYPY) src/antipasta tests
 	$(run_coverage)
-	@report_tmp=$$(mktemp "$(REPORT_OUTPUT).tmp.XXXXXX") || exit $$?; \
-	trap 'rm -f "$$report_tmp"' EXIT; trap 'exit 130' INT; trap 'exit 143' TERM; \
-	$(ANTIPASTA) "$(REPORT_PATH)" --html -o "$$report_tmp" $(REPORT_ARGS) && \
-	mv -f "$$report_tmp" "$(REPORT_OUTPUT)"
+	$(ANTIPASTA) "$(REPORT_PATH)" --html -o "$(REPORT_OUTPUT)" $(REPORT_ARGS)
 	@echo "Dashboard updated: $(REPORT_OUTPUT)"
 
 # Antipasta self-report targets (reporting only; thresholds never fail the build)

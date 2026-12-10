@@ -1,6 +1,6 @@
 # Roadmap
 
-Informal, and in rough order of payoff. The product focus is a dashboard that stays current with local development: run checks, regenerate the HTML report, and inspect LOC and complexity changes in the browser. Stabilize the reporting-only model and its breaking changes before expanding the metric set.
+Informal, and in rough order of payoff. The product focus is a dashboard that stays current in any project using Antipasta: run that project’s checks, regenerate the HTML report, and inspect LOC and complexity changes in the browser. Stabilize the reporting-only model and its breaking changes before expanding the metric set.
 
 ## JavaScript and TypeScript toward parity
 
@@ -13,7 +13,7 @@ The structural rows and the whole project layer (import graph, class registry) a
 
 ## Dashboard and terminal report
 
-- `make check-dashboard` now refreshes the report after local checks and coverage. Further live-dashboard work should build on this loop, keeping LOC and complexity easy to inspect.
+- The [dashboard workflow](dashboard-workflow.md) integrates report regeneration into a consuming project’s existing checks. The CLI safely replaces report files, and a reusable pre-commit hook exposes dashboard generation. Antipasta’s own `make check-dashboard` is one instance of this integration. Further live-dashboard work should build on this loop, keeping LOC and complexity easy to inspect.
 - Explore replacement maintainability measurements after the current stabilization work; do not introduce another index as part of MI retirement.
 
 - Compute the scores in Python so the terminal report and the page share one model and the weights become configurable; then render the static panels in Python and keep JavaScript for the treemap, the graph and the tooltips. Both in `proposals.md`.

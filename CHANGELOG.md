@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+* A reusable `antipasta-dashboard` pre-commit hook and consumer workflow guide integrate dashboard regeneration with any project's existing checks, test runner, or CI. Antipasta's contributor Makefile is one example of this workflow.
+
 * `make check-dashboard` runs formatting, lint, typing, and pytest with branch coverage before atomically refreshing the HTML dashboard. An optional manual pre-commit hook uses the same workflow; failed checks or analysis preserve the previous report.
 
 * `THIRD_PARTY_NOTICES.md` lists the bundled d3 library with its ISC license text and the runtime dependencies with their licenses; it ships in the wheel, and generated HTML reports carry the d3 notice next to the inlined bundle.
@@ -38,6 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * A `focus` setting: `focus: [loc, complexity]` in the configuration, or `--focus ID` (repeatable) for one run, limits the table and the dashboard to those metric categories. The snapshot records the selection; the dashboard also reads it from the URL hash and remembers it in local storage.
 
 ### Changed
+
+* Report files are published atomically by the CLI, including when invoked outside the Antipasta repository. Failed analysis or report writing preserves the previous output; browser opening and baseline filenames use the final output path.
 
 * `make test-cov` preserves pytest failures through coverage cleanup, and lint checks no longer modify source files.
 

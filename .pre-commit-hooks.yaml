@@ -1,0 +1,9 @@
+- id: antipasta-dashboard
+  name: Refresh Antipasta dashboard
+  description: Regenerate the current project's HTML dashboard.
+  entry: antipasta --html
+  language: python
+  pass_filenames: false
+  always_run: true
+  require_serial: true
+  stages: [pre-commit, manual]

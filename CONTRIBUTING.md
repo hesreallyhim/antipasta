@@ -58,6 +58,8 @@ make check-ci
 
 ## Refresh the dashboard after local checks
 
+This repository uses Antipasta to inspect itself. For setup in your own application or library, see the [dashboard workflow guide](docs/dashboard-workflow.md). The commands below are the Antipasta repository’s instance of that workflow.
+
 After the initial `make install-dev`, run:
 
 ```sh

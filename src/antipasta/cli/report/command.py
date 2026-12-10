@@ -2,7 +2,7 @@
 
 Renders one analysis as a terminal table, a JSON snapshot, or an offline HTML
 dashboard. Output discipline is described in docs/report-formats.md. The exit
-status is 0 unless the analysis itself failed; thresholds only color the report.
+status is 0 unless analysis or output fails; thresholds only color the report.
 """
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ from antipasta.cli.report.analysis import (
 from antipasta.cli.report.diff_summary import format_diff_summary
 from antipasta.cli.report.grouping import format_grouped_table
 from antipasta.cli.report.history import snapshot_cache_for
+from antipasta.cli.report.output import write_report_file
 from antipasta.cli.report.table import format_snapshot_table, format_top_functions
 from antipasta.core.model.config import EXPERIMENTAL_FEATURES, AntipastaConfig
 from antipasta.core.model.config_layers import resolve_config
@@ -130,6 +131,10 @@ def report(
     if not quiet:
         click.echo(f"Analyzing {len(target_files)} files...", err=True)
     results = execute_analysis(target_files, final_config, root=root)
+    if output is not None:
+        # Failed analysis may still be printed to stdout for diagnostics, but
+        # must never replace a project's last successful dashboard or snapshot.
+        _fail_on_analysis_errors(results)
 
     snapshot = build_snapshot(
         results["reports"],
@@ -297,7 +302,7 @@ def _apply_baseline(
 def _save_baseline_snapshot(snapshot: dict[str, Any], output: Path | None) -> None:
     """Write the JSON snapshot next to the output for a later --baseline run."""
     path = (output or DEFAULT_HTML_OUTPUT).with_suffix(".baseline.json")
-    path.write_text(json.dumps(snapshot, indent=2), encoding="utf-8")
+    write_report_file(path, json.dumps(snapshot, indent=2))
     click.echo(f"Baseline snapshot written to {path}", err=True)
 
 
@@ -316,7 +321,7 @@ def _emit(payload: str, output: Path | None, output_format: str, open_browser: b
     if output is None:
         click.echo(payload)
         return
-    output.write_text(payload, encoding="utf-8")
+    write_report_file(output, payload)
     click.echo(f"Report written to {output}", err=True)
     if open_browser and output_format == "html":
         webbrowser.open(output.resolve().as_uri())
