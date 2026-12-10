@@ -24,14 +24,6 @@
           "title": "Max Cyclomatic Complexity",
           "type": "integer"
         },
-        "min_maintainability_index": {
-          "default": 50,
-          "description": "Maintainability index (0-100)",
-          "maximum": 100,
-          "minimum": 0,
-          "title": "Min Maintainability Index",
-          "type": "number"
-        },
         "max_halstead_volume": {
           "default": 1000,
           "description": "Halstead volume (0-100000)",
@@ -211,7 +203,6 @@
       "description": "Types of code metrics supported.",
       "enum": [
         "cyclomatic_complexity",
-        "maintainability_index",
         "halstead_volume",
         "halstead_difficulty",
         "halstead_effort",

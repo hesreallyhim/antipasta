@@ -70,7 +70,6 @@ def _append_defaults_block(yaml_lines: list[str], defaults: dict[str, Any]) -> N
     """Append the defaults section to the YAML output."""
     cyclo_max = _dump_scalar(defaults.get("max_cyclomatic_complexity", 10))
     cog_max = _dump_scalar(defaults.get("max_cognitive_complexity", 15))
-    maint_min = _dump_scalar(defaults.get("min_maintainability_index", 50))
     halstead_volume = _dump_scalar(defaults.get("max_halstead_volume", 1000))
     halstead_difficulty = _dump_scalar(defaults.get("max_halstead_difficulty", 10))
     halstead_effort = _dump_scalar(defaults.get("max_halstead_effort", 10000))
@@ -80,7 +79,6 @@ def _append_defaults_block(yaml_lines: list[str], defaults: dict[str, Any]) -> N
         "defaults:",
         f"  max_cyclomatic_complexity: {cyclo_max}",
         f"  max_cognitive_complexity: {cog_max}",
-        f"  min_maintainability_index: {maint_min}",
         "  # Halstead metrics (advanced)",
         f"  max_halstead_volume: {halstead_volume}",
         f"  max_halstead_difficulty: {halstead_difficulty}",

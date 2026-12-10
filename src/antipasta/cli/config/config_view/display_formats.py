@@ -12,7 +12,6 @@ from antipasta.core.model.config import AntipastaConfig
 _THRESHOLD_NAMES = {
     "max_cyclomatic_complexity": "Cyclomatic Complexity",
     "max_cognitive_complexity": "Cognitive Complexity",
-    "min_maintainability_index": "Maintainability Index",
     "max_halstead_volume": "Halstead Volume",
     "max_halstead_difficulty": "Halstead Difficulty",
     "max_halstead_effort": "Halstead Effort",

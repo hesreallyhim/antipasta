@@ -13,7 +13,8 @@ from dataclasses import dataclass
 #: Metric deltas with absolute value at or below this are treated as noise.
 DEFAULT_EPSILON = 0.01
 
-#: Metrics where larger values are better (regression = negative delta).
+#: Retain direction for comparisons between historical snapshots. New analyses
+#: no longer emit MI; a metric absent on one side never produces a delta.
 MIN_DIRECTION_METRICS = frozenset({"maintainability_index"})
 
 

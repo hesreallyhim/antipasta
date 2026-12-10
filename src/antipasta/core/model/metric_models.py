@@ -19,10 +19,6 @@ CognitiveComplexity = Annotated[
     int, Field(ge=1, le=100, description="Cognitive complexity (1-100)")
 ]
 
-MaintainabilityIndex = Annotated[
-    float, Field(ge=0, le=100, description="Maintainability index (0-100)")
-]
-
 HalsteadVolume = Annotated[float, Field(ge=0, le=100000, description="Halstead volume (0-100000)")]
 
 HalsteadDifficulty = Annotated[
@@ -49,7 +45,6 @@ class MetricThresholds(BaseModel):
 
     cyclomatic_complexity: CyclomaticComplexity | None = None
     cognitive_complexity: CognitiveComplexity | None = None
-    maintainability_index: MaintainabilityIndex | None = None
     halstead_volume: HalsteadVolume | None = None
     halstead_difficulty: HalsteadDifficulty | None = None
     halstead_effort: HalsteadEffort | None = None

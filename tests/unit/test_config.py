@@ -26,6 +26,46 @@ def _contains_callable(value: object) -> bool:
     return callable(value)
 
 
+@pytest.mark.parametrize("preset", [None, *PresetName])
+def test_generated_defaults_and_presets_omit_retired_mi(preset: PresetName | None) -> None:
+    config = (
+        AntipastaConfig.generate_default()
+        if preset is None
+        else AntipastaConfig.model_validate({"preset": preset.value})
+    )
+    assert "min_maintainability_index" not in config.defaults.model_dump()
+    assert all(
+        metric.type.value != "maintainability_index"
+        for language in config.languages
+        for metric in language.metrics
+    )
+
+
+@pytest.mark.parametrize(
+    ("settings", "message"),
+    [
+        (
+            {"defaults": {"min_maintainability_index": 50}},
+            "min_maintainability_index has been retired; remove it from defaults",
+        ),
+        (
+            {
+                "languages": [
+                    {
+                        "name": "python",
+                        "metrics": [{"type": "maintainability_index", "threshold": 50}],
+                    }
+                ]
+            },
+            "maintainability_index has been retired; remove this metric from the configuration",
+        ),
+    ],
+)
+def test_retired_mi_settings_explain_migration(settings: dict[str, object], message: str) -> None:
+    with pytest.raises(ValidationError, match=message):
+        AntipastaConfig.model_validate(settings)
+
+
 class TestMetricConfig:
     """Tests for MetricConfig model."""
 
@@ -99,7 +139,6 @@ class TestDefaultsConfig:
         """Test that default values are set correctly."""
         config = DefaultsConfig()
         assert config.max_cyclomatic_complexity == 10
-        assert config.min_maintainability_index == 50
         assert config.max_halstead_volume == 1000
         assert config.max_halstead_difficulty == 10
         assert config.max_halstead_effort == 10000
@@ -122,7 +161,7 @@ class TestAntipastaConfig:
         assert isinstance(config.defaults, DefaultsConfig)
         assert len(config.languages) == 1
         assert config.languages[0].name == "python"
-        assert len(config.languages[0].metrics) == 6
+        assert len(config.languages[0].metrics) == 5
         assert len(config.ignore_patterns) == 3
 
     def test_get_language_config(self) -> None:
@@ -146,7 +185,6 @@ class TestAntipastaConfig:
         yaml_content = """
 defaults:
   max_cyclomatic_complexity: 15
-  min_maintainability_index: 40
 
 languages:
   - name: python
@@ -162,7 +200,6 @@ languages:
 
         config = AntipastaConfig.from_yaml(config_file)
         assert config.defaults.max_cyclomatic_complexity == 15
-        assert config.defaults.min_maintainability_index == 40
         assert len(config.languages) == 1
 
     def test_from_yaml_file_not_found(self) -> None:

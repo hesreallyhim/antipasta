@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from antipasta.core.model.taxonomy import metric_in_focus
+from antipasta.core.model.taxonomy import METRIC_CATEGORIES, metric_in_focus
 
 Getter = Callable[[dict[str, Any]], float | None]
 
@@ -69,7 +69,7 @@ def gated_measurements(
     found = []
     for metric, raw in entry.get("metrics", {}).items():
         value = num(raw)
-        if metric in gates and value is not None:
+        if metric in METRIC_CATEGORIES and metric in gates and value is not None:
             found.append((metric, value, gates[metric], ""))
     for fn in entry.get("functions", []):
         for metric in _FUNCTION_GATED:

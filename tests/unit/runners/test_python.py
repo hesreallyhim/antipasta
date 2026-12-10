@@ -21,7 +21,6 @@ class TestRadonRunner:
 
         expected_metrics = [
             MetricType.CYCLOMATIC_COMPLEXITY.value,
-            MetricType.MAINTAINABILITY_INDEX.value,
             MetricType.HALSTEAD_VOLUME.value,
             MetricType.HALSTEAD_DIFFICULTY.value,
             MetricType.HALSTEAD_EFFORT.value,
@@ -69,10 +68,7 @@ def add(a, b):
             if m.function_name in ["hello", "add"]:
                 assert m.value == 1  # Simple functions have CC of 1
 
-        # Check maintainability index
-        mi_metric = result.get_metric(MetricType.MAINTAINABILITY_INDEX)
-        assert mi_metric is not None
-        assert mi_metric.value > 50  # Simple code should have high MI
+        assert "maintainability_index" not in {m.metric_type.value for m in result.metrics}
 
         # Check LOC metrics
         loc_metric = result.get_metric(MetricType.LINES_OF_CODE)
@@ -118,10 +114,7 @@ def complex_function(x, y, z):
         assert len(cc_metrics) == 1
         assert cc_metrics[0].value > 5  # Should have higher complexity
 
-        # MI should be lower for complex code
-        mi_metric = result.get_metric(MetricType.MAINTAINABILITY_INDEX)
-        assert mi_metric is not None
-        assert mi_metric.value < 100  # Complex code has lower MI
+        assert "maintainability_index" not in {m.metric_type.value for m in result.metrics}
 
     def test_analyze_with_content(self, tmp_path: Path) -> None:
         """Test analyzing with content provided."""

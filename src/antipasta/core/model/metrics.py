@@ -16,7 +16,6 @@ class MetricType(StrEnum):
     """Types of code metrics supported."""
 
     CYCLOMATIC_COMPLEXITY = "cyclomatic_complexity"
-    MAINTAINABILITY_INDEX = "maintainability_index"
     HALSTEAD_VOLUME = "halstead_volume"
     HALSTEAD_DIFFICULTY = "halstead_difficulty"
     HALSTEAD_EFFORT = "halstead_effort"

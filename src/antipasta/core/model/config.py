@@ -20,7 +20,6 @@ from antipasta.core.model.metric_models import (
     HalsteadDifficulty,
     HalsteadEffort,
     HalsteadVolume,
-    MaintainabilityIndex,
 )
 from antipasta.core.model.metrics import MetricType
 from antipasta.core.model.presets import PresetName, expand_preset_config
@@ -50,6 +49,16 @@ class MetricConfig(BaseModel):
     threshold: float
     comparison: ComparisonOperator = ComparisonOperator.LE
     enabled: bool = True
+
+    @field_validator("type", mode="before")
+    @classmethod
+    def reject_retired_metric(cls, value: Any) -> Any:
+        """Explain how to migrate an explicit retired metric gate."""
+        if value == "maintainability_index":
+            raise ValueError(
+                "maintainability_index has been retired; remove this metric from the configuration"
+            )
+        return value
 
     @field_validator("threshold")
     @classmethod
@@ -85,11 +94,18 @@ class DefaultsConfig(BaseModel):
     """
 
     max_cyclomatic_complexity: CyclomaticComplexity = 10
-    min_maintainability_index: MaintainabilityIndex = 50
     max_halstead_volume: HalsteadVolume = 1000
     max_halstead_difficulty: HalsteadDifficulty = 10
     max_halstead_effort: HalsteadEffort = 10000
     max_cognitive_complexity: CognitiveComplexity = 15
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_retired_default(cls, values: Any) -> Any:
+        """Do not silently retain an ineffective threshold after retirement."""
+        if isinstance(values, dict) and "min_maintainability_index" in values:
+            raise ValueError("min_maintainability_index has been retired; remove it from defaults")
+        return values
 
 
 class TreeShapeConfig(BaseModel):
@@ -337,11 +353,6 @@ def _get_default_python_metrics() -> list[MetricConfig]:
             type=MetricType.CYCLOMATIC_COMPLEXITY,
             threshold=10,
             comparison=ComparisonOperator.LE,
-        ),
-        MetricConfig(
-            type=MetricType.MAINTAINABILITY_INDEX,
-            threshold=50,
-            comparison=ComparisonOperator.GE,
         ),
         MetricConfig(
             type=MetricType.HALSTEAD_VOLUME,

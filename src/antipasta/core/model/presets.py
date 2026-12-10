@@ -48,11 +48,6 @@ PRESET_DEFINITIONS: Final[dict[PresetName, dict[str, Any]]] = {
                     "comparison": "<=",
                 },
                 {
-                    "type": "maintainability_index",
-                    "threshold": {"strict": 60, "standard": 50, "relaxed": 40},
-                    "comparison": ">=",
-                },
-                {
                     "type": "halstead_volume",
                     "threshold": {"strict": 700, "standard": 1000, "relaxed": 1500},
                     "comparison": "<=",

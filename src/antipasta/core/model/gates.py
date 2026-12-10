@@ -43,11 +43,6 @@ def default_language_config(config: AntipastaConfig, language: Language) -> Lang
                 comparison=ComparisonOperator.LE,
             ),
             MetricConfig(
-                type=MetricType.MAINTAINABILITY_INDEX,
-                threshold=defaults.min_maintainability_index,
-                comparison=ComparisonOperator.GE,
-            ),
-            MetricConfig(
                 type=MetricType.HALSTEAD_VOLUME,
                 threshold=defaults.max_halstead_volume,
                 comparison=ComparisonOperator.LE,

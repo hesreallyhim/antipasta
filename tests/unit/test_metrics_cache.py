@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -31,9 +32,8 @@ def _sample_metrics(file_path: Path) -> list[MetricResult]:
         ),
         MetricResult(
             file_path=file_path,
-            metric_type=MetricType.MAINTAINABILITY_INDEX,
-            value=87.5,
-            details={"rank": "A"},
+            metric_type=MetricType.LINES_OF_CODE,
+            value=6.0,
         ),
     ]
 
@@ -64,6 +64,18 @@ class TestMetricsCache:
 
     def test_miss_on_absent_key(self, cache: MetricsCache, tmp_path: Path) -> None:
         assert cache.get(cache.key_for(b"never stored", "python"), tmp_path / "x.py") is None
+
+    def test_pre_retirement_cache_is_not_reused(self, cache: MetricsCache, tmp_path: Path) -> None:
+        source = tmp_path / "a.py"
+        key = cache.key_for(b"content", "python")
+        cache.put(key, _sample_metrics(source), [], [])
+        entry_path = cache._entry_path(key)
+        entry = json.loads(entry_path.read_text())
+        entry["v"] = 2
+        entry["metrics"].append({"type": "maintainability_index", "value": 25.0})
+        entry_path.write_text(json.dumps(entry))
+
+        assert cache.get(key, source) is None
 
     def test_content_changes_key(self, cache: MetricsCache) -> None:
         assert cache.key_for(b"one", "python") != cache.key_for(b"two", "python")

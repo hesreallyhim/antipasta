@@ -20,7 +20,6 @@ class TestValidateConfigCommand:
                 """
 defaults:
   max_cyclomatic_complexity: 10
-  min_maintainability_index: 50
 
 languages:
   - name: python
@@ -90,7 +89,6 @@ languages:
                 """
 defaults:
   max_cyclomatic_complexity: 10
-  min_maintainability_index: 50
 
 languages:
   - name: python
@@ -151,7 +149,6 @@ languages:
                 """
 defaults:
   max_cyclomatic_complexity: 10
-  min_maintainability_index: 50
 
 languages:
   - name: python

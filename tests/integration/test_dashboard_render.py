@@ -10,6 +10,7 @@ and is skipped otherwise, so CI without a browser stays green.
 from __future__ import annotations
 
 import glob
+from html import unescape
 import json
 import os
 from pathlib import Path
@@ -25,6 +26,7 @@ from antipasta.core.model.config import AntipastaConfig, ComparisonOperator
 from antipasta.core.model.metrics import MetricResult, MetricType
 from antipasta.core.model.violations import FileReport, Violation
 from antipasta.core.store.snapshot import build_snapshot
+from antipasta.core.store.treemap import build_treemap_nodes
 from antipasta.report import render_report
 
 _CHROME_GLOBS = [
@@ -84,7 +86,8 @@ def _report(path: str, language: str, cyclomatic: float) -> FileReport:
     violations = []
     if language == "python":
         metrics += [
-            _metric(path, MetricType.MAINTAINABILITY_INDEX, 40),
+            _metric(path, MetricType.MARKER_DENSITY, 2),
+            _metric(path, MetricType.COMMENT_DENSITY, 20),
             _metric(path, MetricType.HALSTEAD_VOLUME, 500),
             _metric(path, MetricType.COGNITIVE_COMPLEXITY, 20, "run"),
         ]
@@ -179,3 +182,57 @@ def test_legacy_snapshot_without_gates_block_still_renders(tmp_path: Path) -> No
     assert _text_of(dom, "overall-score")
     legend = _text_of(dom, "legend")
     assert "over threshold" in legend or "over gate" in legend
+
+
+def _dashboard_state(snapshot: dict[str, Any], tmp_path: Path) -> dict[str, Any]:
+    """Read rendered UI state, rather than matching text inside script sources."""
+    probe = """<script>
+const read = (id) => document.getElementById(id).textContent;
+const result = {
+  score: read("overall-score"), hero: read("hero-summary"),
+  kpis: read("kpi-strip"), categories: read("cat-grid"),
+  options: [...document.querySelectorAll("#metric-select option")].map((o) => o.value),
+  tiles: [...document.querySelectorAll("#treemap .tile")].map((t) => t.getAttribute("fill"))
+};
+const output = document.createElement("pre");
+output.id = "dashboard-state";
+output.textContent = JSON.stringify(result);
+document.body.append(output);
+</script>"""
+    page = render_report(snapshot).replace("</body>", probe + "</body>")
+    dom, stderr = _render_in_browser(page, tmp_path)
+    assert _console_errors(stderr) == []
+    match = re.search(r'<pre id="dashboard-state">(.*?)</pre>', dom, re.DOTALL)
+    assert match is not None
+    result: dict[str, Any] = json.loads(unescape(match.group(1)))
+    return result
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="headless flags are POSIX-tested only")
+def test_retired_mi_cannot_change_dashboard_scores_or_loc_complexity_views(tmp_path: Path) -> None:
+    snapshot = _snapshot()
+    current = _dashboard_state(snapshot, tmp_path)
+    assert "lines_of_code" in current["options"]
+    assert "cyclomatic_complexity" in current["options"]
+    assert len(current["tiles"]) == 3
+    assert "total SLOC" in current["categories"]
+    assert "markers per 1,000 lines" in current["categories"]
+
+    for entry in snapshot["files"]:
+        entry["metrics"]["maintainability_index"] = 0
+        entry["violations"].append({
+            "type": "maintainability_index",
+            "value": 0,
+            "threshold": 50,
+            "comparison": ">=",
+            "message": "Retired maintainability index warning",
+        })
+    snapshot["language_coverage"]["python"].append("maintainability_index")
+    snapshot["gates"]["languages"]["python"]["maintainability_index"] = {
+        "threshold": 50,
+        "comparison": ">=",
+    }
+    snapshot["treemap"] = build_treemap_nodes(snapshot["files"])
+    legacy = _dashboard_state(snapshot, tmp_path)
+    assert legacy == current
+    assert "maintainability_index" not in legacy["options"]

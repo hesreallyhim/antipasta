@@ -50,13 +50,13 @@ class TestViolation:
         """Test message generation without line number or function."""
         violation = Violation(
             file_path=Path("test.py"),
-            metric_type=MetricType.MAINTAINABILITY_INDEX,
+            metric_type=MetricType.COMMENT_DENSITY,
             value=45.0,
             threshold=50.0,
             comparison=ComparisonOperator.GE,
         )
 
-        expected = "test.py: Maintainability Index is 45.00 (threshold: >= 50.0)"
+        expected = "test.py: Comment Density is 45.00 (threshold: >= 50.0)"
         assert violation.message == expected
 
 
@@ -99,7 +99,7 @@ class TestFileReport:
             ),
             Violation(
                 file_path=Path("test.py"),
-                metric_type=MetricType.MAINTAINABILITY_INDEX,
+                metric_type=MetricType.COMMENT_DENSITY,
                 value=40.0,
                 threshold=50.0,
                 comparison=ComparisonOperator.GE,
@@ -160,11 +160,11 @@ class TestCheckMetricViolation:
         """Test >= operator violation checking."""
         metric = MetricResult(
             file_path=Path("test.py"),
-            metric_type=MetricType.MAINTAINABILITY_INDEX,
+            metric_type=MetricType.COMMENT_DENSITY,
             value=40.0,
         )
         config = MetricConfig(
-            type=MetricType.MAINTAINABILITY_INDEX,
+            type=MetricType.COMMENT_DENSITY,
             threshold=50.0,
             comparison=ComparisonOperator.GE,
         )

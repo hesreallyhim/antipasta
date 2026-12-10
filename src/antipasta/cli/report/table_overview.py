@@ -102,9 +102,18 @@ def _project_rows_in(snapshot: dict[str, Any], category: str) -> int:
     return sum(1 for m in metrics if METRIC_CATEGORIES.get(str(m.get("type", ""))) == category)
 
 
+def _maintainability_units(snapshot: dict[str, Any]) -> int:
+    """Count files and project measurements remaining after MI retirement."""
+    files = sum(
+        any(METRIC_CATEGORIES.get(key) == "Maintainability" for key in entry.get("metrics", {}))
+        for entry in snapshot.get("files", [])
+    )
+    return files + _project_rows_in(snapshot, "Maintainability")
+
+
 _UNIT_COUNTERS: dict[str, Callable[[dict[str, Any]], int]] = {
     "loc": lambda s: _files_with(s, "lines_of_code"),
-    "maintainability": lambda s: _files_with(s, "maintainability_index"),
+    "maintainability": _maintainability_units,
     "complexity": lambda s: sum(len(e.get("functions", [])) for e in s.get("files", [])),
     "solid": lambda s: _modules_with(s, "instability"),
 }
@@ -129,7 +138,7 @@ def _over_in(snapshot: dict[str, Any], gates: dict[str, Any], cid: str) -> int:
 _WHERE: dict[str, Callable[[dict[str, Any]], str]] = {
     "loc": lambda s: _file_locator(s, "lines_of_code", "lines"),
     "complexity": _function_locator,
-    "maintainability": lambda s: _file_locator(s, "maintainability_index", "MI", lowest=True),
+    "maintainability": lambda s: _file_locator(s, "marker_density", "markers/1k lines"),
     "solid": _module_locator,
 }
 

@@ -47,7 +47,6 @@ class TestConfigCommandGroup:
                 """
 defaults:
   max_cyclomatic_complexity: 10
-  min_maintainability_index: 50
 
 languages:
   - name: python

@@ -54,7 +54,6 @@ CATEGORY_METRICS: dict[str, tuple[str, ...]] = {
         "naming_antipatterns",
         "duplication_ratio",
         "clone_occurrences",
-        "maintainability_index",
         "hotspot",
     ),
     "Test quality": (

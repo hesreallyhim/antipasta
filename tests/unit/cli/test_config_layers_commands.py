@@ -113,7 +113,7 @@ def test_validate_partial_language_uses_builtins_only(
     partial.write_text("languages:\n  - name: python\n    extensions: [.py]\n")
     result = CliRunner().invoke(cli, ["config", "validate", str(partial)])
     assert result.exit_code == 0, result.output
-    assert "python: 6 metrics" in result.stdout
+    assert "python: 5 metrics" in result.stdout
 
 
 @pytest.mark.parametrize("fmt", ["yaml", "json"])

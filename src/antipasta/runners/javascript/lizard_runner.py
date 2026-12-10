@@ -15,7 +15,7 @@ class LizardRunner(BaseRunner):
 
     lizard parses JS/TS/JSX/TSX in-process (no subprocess), producing
     per-function cyclomatic complexity and NLOC.  Metrics it cannot compute
-    (cognitive complexity, Halstead, maintainability index) are simply not
+    (cognitive complexity and Halstead) are simply not
     emitted; every row carries ``details["analyzer"] = "lizard"`` so
     the analyzer behind each number is recorded.
     """

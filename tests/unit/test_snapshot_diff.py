@@ -157,8 +157,8 @@ class TestFileMetricDeltas:
 
         assert diff(old, new).file_deltas == []
 
-    def test_maintainability_index_drop_is_a_regression(self) -> None:
-        """Direction-aware: for min-direction metrics a negative delta regresses."""
+    def test_legacy_maintainability_index_drop_is_a_regression(self) -> None:
+        """Two historical snapshots retain the old metric's direction."""
         old = _snapshot([_file("a.py", {"maintainability_index": 80.0})])
         new = _snapshot([_file("a.py", {"maintainability_index": 60.0})])
 
@@ -166,13 +166,48 @@ class TestFileMetricDeltas:
         assert delta.delta == -20.0
         assert delta.regressed
 
-    def test_maintainability_index_rise_is_not_a_regression(self) -> None:
-        """Direction-aware: an MI increase is an improvement."""
+    def test_legacy_maintainability_index_rise_is_not_a_regression(self) -> None:
+        """Two historical snapshots retain the old metric's direction."""
         old = _snapshot([_file("a.py", {"maintainability_index": 60.0})])
         new = _snapshot([_file("a.py", {"maintainability_index": 80.0})])
 
         (delta,) = diff(old, new).file_deltas[0].metric_deltas
         assert not delta.regressed
+
+
+def test_retired_mi_does_not_count_as_an_improvement() -> None:
+    old = _snapshot([
+        _file(
+            "a.py",
+            {"maintainability_index": 20, "lines_of_code": 100},
+            violations=[_violation("maintainability_index", None)],
+        )
+    ])
+    new = _snapshot([_file("a.py", {"lines_of_code": 100})])
+
+    result = diff(old, new)
+
+    assert result.is_empty
+    payload = build_baseline_payload(result, old, label="before retirement")
+    assert payload["violations_removed"] == 0
+    assert payload["improvements"] == []
+
+
+def test_legacy_mi_does_not_hide_a_new_function_violation() -> None:
+    functions = [_function("work", cyclomatic_complexity=12)]
+    old = _snapshot([
+        _file("a.py", functions=functions, violations=[_violation("maintainability_index", "work")])
+    ])
+    new = _snapshot([
+        _file("a.py", functions=functions, violations=[_violation("cyclomatic_complexity", "work")])
+    ])
+
+    result = diff(old, new)
+
+    assert len(result.regressions) == 1
+    assert result.regressions[0].new_violation
+    assert result.violation_changes.removed == []
+    assert [v.metric for v in result.violation_changes.added] == ["cyclomatic_complexity"]
 
 
 # ----- function deltas -------------------------------------------------------

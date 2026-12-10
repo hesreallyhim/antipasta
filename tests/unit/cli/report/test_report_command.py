@@ -85,7 +85,6 @@ def _synthetic_report(path: str = "pkg/module.py") -> FileReport:
             function_name="run",
             details={"type": "function"},
         ),
-        _metric(path, MetricType.MAINTAINABILITY_INDEX, 62.0),
         _metric(path, MetricType.LINES_OF_CODE, 100.0),
         _metric(path, MetricType.SOURCE_LINES_OF_CODE, 80.0),
     ]
@@ -124,7 +123,8 @@ class TestBuildSnapshot:
         assert snapshot["summary"]["total_files"] == 1
         assert snapshot["summary"]["total_violations"] == 1
         assert snapshot["thresholds"]["cyclomatic_complexity"]["direction"] == "max"
-        assert snapshot["thresholds"]["maintainability_index"]["direction"] == "min"
+        assert "maintainability_index" not in snapshot["thresholds"]
+        assert "maintainability_index" not in snapshot["files"][0]["metrics"]
 
     def test_file_entry_metrics_are_file_level(self, snapshot: dict[str, Any]) -> None:
         """File-level metrics dict must hold only rows without function names."""

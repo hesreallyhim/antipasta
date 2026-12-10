@@ -24,6 +24,7 @@ function normalizeGates(raw) {
 }
 const GATES = normalizeGates(DATA.gates);
 function gateFor(metricKey, language) {
+  if (metricKey === RETIRED_METRIC) return null;
   if (GATES) { const byLang = GATES[language]; return (byLang && byLang[metricKey]) || null; }
   const th = legacyThresholds[metricKey];
   return th && th.threshold > 0 ? th : null;
@@ -43,7 +44,7 @@ const SOFT = {
 const HALSTEAD_FILE_METRICS = ["halstead_volume", "halstead_difficulty", "halstead_effort"];
 // Metrics where a higher value is better (mirrors taxonomy.DIRECTIONS).
 const HIGHER_IS_BETTER = new Set([
-  "maintainability_index", "name_clarity", "step_down_ordering", "expression_flatness", "pipeline_linearity",
+  "name_clarity", "step_down_ordering", "expression_flatness", "pipeline_linearity",
 ]);
 
 // ===== severity + grades =================================================
@@ -178,12 +179,6 @@ function topHotspot() {
   });
   return best;
 }
-// Maintainability index only where that gate is in force, else null.
-function gatedMi(f) {
-  const mi = f.metrics.maintainability_index;
-  return mi != null && gateFor("maintainability_index", f.language) ? mi : null;
-}
-function miSuffix(mi) { return mi != null ? ` · MI ${fmt(mi)}` : ""; }
 // [label, formatted value, over gate] for each canonical metric the file has.
 function canonicalMetricRows(f) {
   return CANONICAL_METRICS.filter((k) => k in f.metrics)
@@ -241,13 +236,8 @@ function solidUnits() { // main-sequence distance + inheritance depth + SDV + SR
   for (const v of valuesOf(b, "single_responsibility_index")) P.push(pressure(v, SOFT.single_responsibility_index, "max"));
   return P.concat(countUnits(b, ["stable_dependencies_violations"]));
 }
-function maintainabilityUnits() { // gated maintainability index (file) + naming antipattern counts
-  const P = files.map((f) => {
-    const g = gateFor("maintainability_index", f.language);
-    const v = f.metrics.maintainability_index;
-    return g && v != null ? pressure(v, g.threshold, g.direction) : null;
-  });
-  return P.concat(countUnits(buckets.maintainability, ["naming_antipatterns"]));
+function maintainabilityUnits() { // Existing naming checks; no replacement composite for MI.
+  return countUnits(buckets.maintainability, ["naming_antipatterns"]);
 }
 function experimentalUnits() { // name clarity floor + narrative counts
   const b = buckets.experimental, P = [];

@@ -5,7 +5,6 @@
 defaults:
   max_cyclomatic_complexity: 10.0
   max_cognitive_complexity: 15.0
-  min_maintainability_index: 50.0
   # Halstead metrics (advanced)
   max_halstead_volume: 1000.0
   max_halstead_difficulty: 10.0

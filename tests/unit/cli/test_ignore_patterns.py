@@ -21,7 +21,6 @@ class TestIgnorePatternInput:
             user_input = "\n".join([
                 "10",  # cyclomatic
                 "15",  # cognitive
-                "50",  # maintainability
                 "n",  # no advanced
                 "y",  # Python
                 "n",  # skip JavaScript
@@ -61,7 +60,6 @@ class TestIgnorePatternInput:
             user_input = "\n".join([
                 "10",  # cyclomatic
                 "15",  # cognitive
-                "50",  # maintainability
                 "n",  # no advanced
                 "y",  # Python
                 "n",  # skip JavaScript
@@ -93,7 +91,6 @@ class TestIgnorePatternInput:
             user_input = "\n".join([
                 "10",  # cyclomatic
                 "15",  # cognitive
-                "50",  # maintainability
                 "n",  # no advanced
                 "y",  # Python
                 "n",  # skip JavaScript
@@ -120,7 +117,6 @@ class TestIgnorePatternInput:
             user_input = "\n".join([
                 "10",  # cyclomatic
                 "15",  # cognitive
-                "50",  # maintainability
                 "n",  # no advanced
                 "y",  # Python
                 "n",  # skip JavaScript
@@ -147,7 +143,6 @@ class TestIgnorePatternInput:
             user_input = "\n".join([
                 "10",  # cyclomatic
                 "15",  # cognitive
-                "50",  # maintainability
                 "n",  # no advanced
                 "y",  # Python
                 "n",  # skip JavaScript

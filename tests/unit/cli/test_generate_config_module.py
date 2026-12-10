@@ -33,6 +33,10 @@ from antipasta.core.model.metrics import MetricType
 class TestValidateWithPydantic:
     """Test validate_with_pydantic function."""
 
+    def test_retired_metric_is_not_silently_accepted(self) -> None:
+        with pytest.raises(click.BadParameter, match="Unsupported metric: maintainability_index"):
+            validate_with_pydantic("maintainability_index", "50")
+
     def test_valid_cyclomatic_complexity(self) -> None:
         """Test valid cyclomatic complexity values."""
         assert validate_with_pydantic("cyclomatic_complexity", "10") == 10
@@ -48,15 +52,6 @@ class TestValidateWithPydantic:
         """Test cyclomatic complexity above maximum raises error."""
         with pytest.raises(click.BadParameter, match="Value must be <= 50"):
             validate_with_pydantic("cyclomatic_complexity", "51")
-
-    def test_maintainability_index_range(self) -> None:
-        """Test maintainability index validation."""
-        assert validate_with_pydantic("maintainability_index", "0") == 0
-        assert validate_with_pydantic("maintainability_index", "50.5") == 50.5
-        assert validate_with_pydantic("maintainability_index", "100") == 100
-
-        with pytest.raises(click.BadParameter, match="Value must be <= 100"):
-            validate_with_pydantic("maintainability_index", "101")
 
     def test_non_numeric_value(self) -> None:
         """Test non-numeric value raises error."""
@@ -186,7 +181,6 @@ class TestGenerateConfigCommand:
             mock_prompt.side_effect = [
                 "10",  # cyclomatic complexity
                 "15",  # cognitive complexity
-                "50",  # maintainability index
                 "",  # no additional patterns
             ]
 
@@ -217,7 +211,6 @@ class TestGenerateConfigCommand:
             mock_prompt.side_effect = [
                 "10",  # cyclomatic complexity
                 "15",  # cognitive complexity
-                "50",  # maintainability index
                 "1000",  # halstead volume
                 "10",  # halstead difficulty
                 "10000",  # halstead effort
@@ -260,7 +253,7 @@ class TestGenerateConfigCommand:
             mock_confirm.return_value = False  # Don't overwrite
 
             with patch("click.prompt") as mock_prompt:
-                mock_prompt.side_effect = ["10", "15", "50", ""]
+                mock_prompt.side_effect = ["10", "15", ""]
                 mock_confirm.side_effect = [
                     False,  # no advanced
                     True,  # Python
@@ -285,7 +278,6 @@ class TestCreateLanguageConfigs:
         defaults = {
             "max_cyclomatic_complexity": 10,
             "max_cognitive_complexity": 15,
-            "min_maintainability_index": 50,
             "max_halstead_volume": 1000,
             "max_halstead_difficulty": 10,
             "max_halstead_effort": 10000,
@@ -295,13 +287,13 @@ class TestCreateLanguageConfigs:
 
         assert config["name"] == "python"
         assert ".py" in config["extensions"]
-        assert len(config["metrics"]) == 6
+        assert len(config["metrics"]) == 5
 
         # Check all metric types are present
         metric_types = [m["type"] for m in config["metrics"]]
         assert "cyclomatic_complexity" in metric_types
         assert "cognitive_complexity" in metric_types
-        assert "maintainability_index" in metric_types
+        assert "maintainability_index" not in metric_types
         assert "halstead_volume" in metric_types
         assert "halstead_difficulty" in metric_types
         assert "halstead_effort" in metric_types
@@ -316,7 +308,6 @@ class TestCreateLanguageConfigs:
         defaults = {
             "max_cyclomatic_complexity": 10,
             "max_cognitive_complexity": 15,
-            "min_maintainability_index": 50,  # Not used for JS
         }
 
         config = _create_javascript_config(defaults)
@@ -385,7 +376,6 @@ class TestSaveConfig:
             defaults=DefaultsConfig(
                 max_cyclomatic_complexity=5,
                 max_cognitive_complexity=10,
-                min_maintainability_index=70,
             ),
             languages=cast(
                 list[LanguageConfig],
@@ -433,7 +423,6 @@ class TestSaveConfig:
             defaults=DefaultsConfig(
                 max_cyclomatic_complexity=10,
                 max_cognitive_complexity=15,
-                min_maintainability_index=50,
             ),
             languages=[
                 LanguageConfig(

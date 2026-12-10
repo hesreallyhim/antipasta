@@ -10,7 +10,9 @@
 
 ## Metrics kept informational
 
-Maintainability index and file-level Halstead volume and effort are computed and shown but carry no threshold. All three penalize file length as a side effect of their formulas: the maintainability index carries a log-of-lines term, and volume and effort accumulate per function. That is pressure against splitting a file into well-named pieces, which is the opposite of what the project wants. The maintainability index is additionally a 1990s composite whose coefficients the owner does not trust as a gate.
+File-level Halstead volume and effort are computed and shown but carry no threshold. Both grow with file size and can penalize extracting well-named helpers within a file. The project gates file length explicitly instead.
+
+The maintainability index has been retired from extraction, configuration and presentation. Its composite score added little actionable information beyond the size and complexity measurements already available, and its scale was easily mistaken for a quality percentage. The Maintainability category still contains individual measurements such as comment density, markers and duplication; no replacement index has been introduced.
 
 ## Adoption policy
 

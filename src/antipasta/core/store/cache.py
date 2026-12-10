@@ -21,7 +21,8 @@ from antipasta.core.model.metrics import FactRow, MetricResult, MetricType
 
 # Entry format version, folded into the fingerprint: bumping it makes every
 # older entry a miss. See docs/caching.md.
-_ENTRY_VERSION = 2
+# Version 3 retires MI collection; old rows must not reappear through the cache.
+_ENTRY_VERSION = 3
 _ANALYZER_PACKAGES = (
     "radon",
     "complexipy",

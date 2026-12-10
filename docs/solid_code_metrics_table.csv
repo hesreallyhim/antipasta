@@ -19,7 +19,6 @@ Package Coupling (PCA/PCE),Architecture & Modularity,Incoming/outgoing dependenc
 Dependency Cycles,Architecture & Modularity,Number of cycles in dependency graph.,0 ideal.,Python: pydeps
 Acyclic Dependencies Principle (ADP),Architecture & Modularity,Tracks violations of the ADP by detecting cycles.,Should be zero violations.,General; dependency tools
 Stable Dependencies Principle (SDP),Architecture & Modularity,Measures if dependencies point from unstable to stable modules.,Should point toward stability.,General; module-coupling-metrics
-Maintainability Index (MI),Maintainability & Quality,"Composite metric from CC, LOC, Halstead Volume, comment density.","MI > 85 good, <65 poor.",Python: radon
 Comment Density,Maintainability & Quality,Proportion of comment lines to total LOC.,5–25% typical.,Static analysis tools
 Code Churn,Maintainability & Quality,Number of lines added/removed per commit or release.,Lower churn = more stability.,VCS-based; gitstats
 Change Coupling,Evolutionary & Change,Measures how often two modules change together over time.,Lower is better.,VCS mining tools (git log analysis)

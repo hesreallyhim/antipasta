@@ -15,7 +15,7 @@ GATES = {
     "languages": {
         "python": {
             "cyclomatic_complexity": {"threshold": 10.0, "comparison": "<="},
-            "maintainability_index": {"threshold": 50.0, "comparison": ">="},
+            "marker_density": {"threshold": 10.0, "comparison": "<="},
             "lines_of_code": {"threshold": 100.0, "comparison": "<="},
         }
     },
@@ -23,14 +23,15 @@ GATES = {
 }
 
 
-def _file(path: str, lines: float, cyc: float, mi: float) -> dict[str, Any]:
+def _file(path: str, lines: float, cyc: float, markers: float = 0) -> dict[str, Any]:
     return {
         "path": path,
         "language": "python",
         "metrics": {
             "lines_of_code": lines,
             "source_lines_of_code": lines * 0.8,
-            "maintainability_index": mi,
+            "marker_density": markers,
+            "comment_density": 20.0,
             "halstead_difficulty": 4.0,
         },
         "functions": [{"name": "run", "line": 1, "metrics": {"cyclomatic_complexity": cyc}}],
@@ -88,7 +89,9 @@ class Table:
 
 def test_overview_has_one_line_per_measured_category_and_a_total() -> None:
     snapshot = _snapshot(
-        _file("b.py", 120, 12, 40), _file("a.py", 30, 3, 80), project=[_module("pkg.core", 1.0, 2)]
+        _file("b.py", 120, 12, markers=12),
+        _file("a.py", 30, 3),
+        project=[_module("pkg.core", 1.0, 2)],
     )
     table = Table(format_snapshot_table(snapshot), "Category")
     assert {"Units", "Over", "Where"} <= set(table.columns)
@@ -104,9 +107,7 @@ def test_overview_has_one_line_per_measured_category_and_a_total() -> None:
 
 
 def test_overview_ranks_where_to_start_by_count_then_pressure() -> None:
-    snapshot = _snapshot(
-        _file("far.py", 10, 25, 90), _file("near.py", 95, 9, 90), _file("ok.py", 10, 1, 90)
-    )
+    snapshot = _snapshot(_file("far.py", 10, 25), _file("near.py", 95, 9), _file("ok.py", 10, 1))
     output = format_snapshot_table(snapshot)
     start = output.index("Where to start")
     entries = [line.strip() for line in output[start:].splitlines()[1:] if line.startswith("  ")]
@@ -118,21 +119,21 @@ def test_overview_ranks_where_to_start_by_count_then_pressure() -> None:
 
 
 def test_overview_change_column_judges_both_runs_by_current_thresholds() -> None:
-    now = _snapshot(_file("a.py", 120, 12, 40))
-    before = _snapshot(_file("a.py", 120, 12, 55), gates={})
+    now = _snapshot(_file("a.py", 120, 12, markers=12))
+    before = _snapshot(_file("a.py", 120, 12, markers=5), gates={})
     table = Table(format_snapshot_table(now, previous=before), "Category")
     assert "Δ" in table.columns
-    assert table["Maintainability", "Δ"] == "+1"  # MI fell under the threshold
+    assert table["Maintainability", "Δ"] == "+1"  # marker density rose above the threshold
     assert table["Lines of code", "Δ"] == "0"
     assert table["TOTAL", "Δ"] == "+1"
     assert "Δ" not in Table(format_snapshot_table(now), "Category").columns
 
 
 def test_overview_colors_only_when_asked_and_only_what_is_over() -> None:
-    over = _snapshot(_file("a.py", 120, 1, 90))
+    over = _snapshot(_file("a.py", 120, 1))
     assert "\x1b[" not in format_snapshot_table(over)
     assert "\x1b[31m" in format_snapshot_table(over, color=True)
-    clean = _snapshot(_file("a.py", 10, 1, 90))
+    clean = _snapshot(_file("a.py", 10, 1))
     assert "\x1b[" not in format_snapshot_table(clean, color=True)
 
 
@@ -146,7 +147,7 @@ def test_empty_snapshot() -> None:
 
 def test_focused_table_has_the_category_columns_sorted_by_the_first_column() -> None:
     output = format_snapshot_table(
-        _snapshot(_file("small.py", 30, 3, 80), _file("big.py", 120, 12, 40), focus=["loc"])
+        _snapshot(_file("small.py", 30, 3), _file("big.py", 120, 12), focus=["loc"])
     )
     assert "Lines of code" in output.splitlines()[0]
     table = Table(output, "Name")
@@ -158,23 +159,49 @@ def test_focused_table_has_the_category_columns_sorted_by_the_first_column() -> 
     assert "Highest" not in output  # every lines-of-code column is a sum
 
 
-def test_maintainability_sorts_lowest_first_and_reports_the_lowest_index() -> None:
+def test_maintainability_reports_remaining_densities_without_a_composite() -> None:
     output = format_snapshot_table(
         _snapshot(
-            _file("fine.py", 30, 3, 80), _file("rough.py", 120, 12, 40), focus=["maintainability"]
+            _file("fine.py", 30, 3),
+            _file("rough.py", 120, 12, markers=12),
+            focus=["maintainability"],
         )
     )
     table = Table(output, "Name")
     assert table.order("fine.py", "rough.py") == ["rough.py", "fine.py"]
-    assert float(table["Lowest", "MI"]) == 40.0
-    # The densities carry no summary: neither a sum nor a single file's value
-    # says anything about the set.
-    assert table["Lowest", "Comment%"] == ""
+    assert float(table["rough.py", "Markers"]) == 12.0
+    assert float(table["fine.py", "Comment%"]) == 20.0
+    assert "MI" not in table.columns
+    assert "Lowest" not in output
+    assert "Highest" not in output
+
+
+def test_legacy_mi_does_not_affect_terminal_counts_or_recommendations() -> None:
+    snapshot = _snapshot(_file("a.py", 10, 1))
+    snapshot["files"][0]["metrics"]["maintainability_index"] = 0
+    snapshot["gates"] = {
+        "languages": {
+            "python": {
+                "maintainability_index": {"threshold": 50.0, "comparison": ">="},
+            }
+        },
+    }
+    output = format_snapshot_table(snapshot)
+    assert int(Table(output, "Category")["TOTAL", "Over"]) == 0
+    assert "maintainability index" not in output.lower()
+    assert "nothing is over or near" in output
+
+
+def test_legacy_mi_alone_does_not_create_a_maintainability_table() -> None:
+    entry = _file("a.py", 10, 1)
+    entry["metrics"] = {"maintainability_index": 0}
+    output = format_snapshot_table(_snapshot(entry, focus=["maintainability"]))
+    assert "Maintainability: nothing measured." in output
 
 
 def test_two_focused_categories_render_two_tables_in_taxonomy_order() -> None:
     snapshot = _snapshot(
-        _file("a.py", 10, 12, 90), project=[_module("pkg.core", 0.6)], focus=["solid", "complexity"]
+        _file("a.py", 10, 12), project=[_module("pkg.core", 0.6)], focus=["solid", "complexity"]
     )
     output = format_snapshot_table(snapshot)
     assert output.index("Complexity") < output.index("SOLID")
@@ -185,15 +212,15 @@ def test_two_focused_categories_render_two_tables_in_taxonomy_order() -> None:
 
 
 def test_categories_without_a_table_say_where_they_are_measured() -> None:
-    output = format_snapshot_table(_snapshot(_file("a.py", 10, 1, 90), focus=["vcs"]))
+    output = format_snapshot_table(_snapshot(_file("a.py", 10, 1), focus=["vcs"]))
     assert "VCS" in output
     assert "antipasta vcs" in output
     assert "Name" not in output
 
 
 def test_focused_table_change_row_reports_sums_and_bounds() -> None:
-    now = _snapshot(_file("a.py", 130, 14, 40), _file("new.py", 10, 1, 90), focus=["complexity"])
-    before = _snapshot(_file("a.py", 120, 12, 55))
+    now = _snapshot(_file("a.py", 130, 14), _file("new.py", 10, 1), focus=["complexity"])
+    before = _snapshot(_file("a.py", 120, 12))
     table = Table(format_snapshot_table(now, previous=before), "Name")
     assert "Δ" in table.columns
     assert table["Δ vs", "Cyc"] == "+2"  # the file's highest cyclomatic rose
@@ -205,14 +232,14 @@ def test_focused_table_change_row_reports_sums_and_bounds() -> None:
 
 def test_long_names_are_truncated_from_the_left_to_fit() -> None:
     path = "very/long/package/path/that/keeps/going/module.py"
-    output = format_snapshot_table(_snapshot(_file(path, 10, 1, 90), focus=["loc"]), width=60)
+    output = format_snapshot_table(_snapshot(_file(path, 10, 1), focus=["loc"]), width=60)
     row = next(line for line in output.splitlines() if "module.py" in line)
     assert len(row) <= 60
     assert not row.startswith("very/")
 
 
 def test_top_functions_is_a_plain_ranked_list() -> None:
-    snapshot = _snapshot(_file("a.py", 10, 12, 90), _file("b.py", 10, 3, 90))
+    snapshot = _snapshot(_file("a.py", 10, 12), _file("b.py", 10, 3))
     output = format_top_functions(snapshot, 1)
     table = Table(output, "Functions")
     assert {"Cyc", "Cog"} <= set(table.columns)

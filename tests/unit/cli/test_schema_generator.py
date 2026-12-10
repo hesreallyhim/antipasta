@@ -10,6 +10,10 @@ from antipasta.cli.config.schema_generator import PACKAGE_SCHEMA_PATH, generate_
 class TestGenerateConfigSchema:
     """Test the generate_config_schema function."""
 
+    def test_retired_mi_is_absent_from_generated_schema(self) -> None:
+        schema = generate_config_schema()
+        assert "maintainability_index" not in json.dumps(schema)
+
     def test_generate_schema_without_output_path(self) -> None:
         """Test generating schema returns dict without writing to file."""
         schema = generate_config_schema()
@@ -58,7 +62,7 @@ class TestGenerateConfigSchema:
 
         assert "max_cyclomatic_complexity" in default_props
         assert "max_cognitive_complexity" in default_props
-        assert "min_maintainability_index" in default_props
+        assert "min_maintainability_index" not in default_props
         assert "max_halstead_volume" in default_props
         assert "max_halstead_difficulty" in default_props
         assert "max_halstead_effort" in default_props
@@ -305,14 +309,14 @@ class TestSchemaContent:
             if "minimum" in cyclo_schema:
                 assert cyclo_schema["minimum"] >= 0
 
-        # Check maintainability index constraints (0-100)
-        if "min_maintainability_index" in defaults:
-            maint_schema = defaults["min_maintainability_index"]
-            assert "type" in maint_schema
-            if "minimum" in maint_schema:
-                assert maint_schema["minimum"] >= 0
-            if "maximum" in maint_schema:
-                assert maint_schema["maximum"] <= 100
+        # Check Halstead difficulty constraints (0-100)
+        if "max_halstead_difficulty" in defaults:
+            difficulty_schema = defaults["max_halstead_difficulty"]
+            assert "type" in difficulty_schema
+            if "minimum" in difficulty_schema:
+                assert difficulty_schema["minimum"] >= 0
+            if "maximum" in difficulty_schema:
+                assert difficulty_schema["maximum"] <= 100
 
     def test_schema_pattern_properties(self) -> None:
         """Test pattern-based properties like ignore_patterns."""

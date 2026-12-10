@@ -29,7 +29,6 @@ class TestGenerateConfigCommand:
             config = AntipastaConfig.from_yaml(output_file)
             assert config.defaults.max_cyclomatic_complexity == 10
             assert config.defaults.max_cognitive_complexity == 15
-            assert config.defaults.min_maintainability_index == 50
             assert len(config.languages) == 1
             assert config.languages[0].name == "python"
 
@@ -80,7 +79,6 @@ class TestGenerateConfigCommand:
             user_input = "\n".join([
                 "10",  # max cyclomatic complexity
                 "15",  # max cognitive complexity
-                "50",  # min maintainability index
                 "n",  # no advanced metrics
                 "y",  # include Python
                 "n",  # skip JavaScript
@@ -111,7 +109,6 @@ class TestGenerateConfigCommand:
             user_input = "\n".join([
                 "20",  # max cyclomatic complexity
                 "25",  # max cognitive complexity
-                "40",  # min maintainability index
                 "y",  # yes to advanced metrics
                 "2000",  # max halstead volume
                 "15",  # max halstead difficulty
@@ -135,7 +132,6 @@ class TestGenerateConfigCommand:
             config = AntipastaConfig.from_yaml(output_file)
             assert config.defaults.max_cyclomatic_complexity == 20
             assert config.defaults.max_cognitive_complexity == 25
-            assert config.defaults.min_maintainability_index == 40
             assert config.defaults.max_halstead_volume == 2000
             assert config.defaults.max_halstead_difficulty == 15
             assert config.defaults.max_halstead_effort == 20000
@@ -155,7 +151,6 @@ class TestGenerateConfigCommand:
             user_input = "\n".join([
                 "10",  # max cyclomatic complexity
                 "15",  # max cognitive complexity
-                "50",  # min maintainability index
                 "n",  # no advanced metrics
                 "y",  # include Python
                 "n",  # skip JavaScript
@@ -187,7 +182,6 @@ class TestGenerateConfigCommand:
             user_input = "\n".join([
                 "10",  # max cyclomatic complexity
                 "15",  # max cognitive complexity
-                "50",  # min maintainability index
                 "n",  # no advanced metrics
                 "y",  # include Python
                 "n",  # skip JavaScript
@@ -249,7 +243,6 @@ class TestGenerateConfigCommand:
             user_input = "\n".join([
                 "10",  # max cyclomatic complexity
                 "15",  # max cognitive complexity
-                "50",  # min maintainability index
                 "n",  # no advanced metrics
                 "y",  # include Python
                 "y",  # include JavaScript
@@ -293,8 +286,6 @@ class TestGenerateConfigCommand:
                 "10",  # Valid cyclomatic
                 "200",  # Invalid: cognitive > 100
                 "15",  # Valid cognitive
-                "150",  # Invalid: maintainability > 100
-                "50",  # Valid maintainability
                 "n",  # No advanced metrics
                 "y",  # Include Python
                 "n",  # skip JavaScript
@@ -322,7 +313,6 @@ class TestGenerateConfigCommand:
                 "q",  # Invalid input to trigger error and see range
                 "10",  # Then valid input
                 "15",
-                "50",
                 "n",
                 "y",  # Include Python
                 "n",  # skip JavaScript
@@ -336,7 +326,6 @@ class TestGenerateConfigCommand:
 
             assert "Range: 1-50" in result.output  # Cyclomatic
             assert "Range: 1-100" in result.output  # Cognitive
-            assert "Range: 0-100" in result.output  # Maintainability
 
     def test_advanced_metrics_validation(self) -> None:
         """Test validation of advanced Halstead metrics."""
@@ -348,7 +337,6 @@ class TestGenerateConfigCommand:
             user_input = "\n".join([
                 "10",  # Valid cyclomatic
                 "15",  # Valid cognitive
-                "50",  # Valid maintainability
                 "y",  # Yes to advanced metrics
                 "-100",  # Invalid: negative volume
                 "1000",  # Valid volume

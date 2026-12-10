@@ -22,7 +22,6 @@ class TestConfigViewCommand:
                 """
 defaults:
   max_cyclomatic_complexity: 10
-  min_maintainability_index: 50
   max_cognitive_complexity: 15
 
 languages:
@@ -131,7 +130,6 @@ defaults:
                 """
 defaults:
   max_cyclomatic_complexity: 10
-  min_maintainability_index: 50
 
 languages:
   - name: python
@@ -198,7 +196,6 @@ use_gitignore: true
                 """
 defaults:
   max_cyclomatic_complexity: 10
-  min_maintainability_index: 50
 
 languages:
   - name: python

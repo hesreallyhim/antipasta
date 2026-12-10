@@ -60,8 +60,26 @@ function tileFill(fileEntry, metricKey) {
 }
 
 // ===== layout + drawing ==================================================
+function activeTreemapNodes() {
+  const nodes = (DATA.treemap || []).map((node) => node.aggregate ? { ...node,
+    aggregate: { ...node.aggregate, violations: 0,
+      metrics_max: withoutRetiredMetric(node.aggregate.metrics_max) } } : node);
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  for (const leaf of nodes) {
+    if (leaf.file_index == null) continue;
+    const count = (files[leaf.file_index]?.violations || []).length;
+    const seen = new Set();
+    let parent = byId.get(leaf.parent);
+    while (parent && !seen.has(parent.id)) {
+      seen.add(parent.id);
+      if (parent.aggregate) parent.aggregate.violations += count;
+      parent = byId.get(parent.parent);
+    }
+  }
+  return nodes;
+}
 function buildHierarchy() {
-  const rootNode = d3.stratify().id((d) => d.id).parentId((d) => d.parent)(DATA.treemap);
+  const rootNode = d3.stratify().id((d) => d.id).parentId((d) => d.parent)(activeTreemapNodes());
   rootNode.sum((d) => d.value || 0);
   rootNode.sort((a, b) => b.value - a.value);
   d3.treemap().size([WIDTH, HEIGHT]).paddingInner(2)

@@ -46,11 +46,6 @@ def create_python_config(defaults: dict[str, Any]) -> dict[str, Any]:
             "comparison": "<=",
         },
         {
-            "type": "maintainability_index",
-            "threshold": defaults["min_maintainability_index"],
-            "comparison": ">=",
-        },
-        {
             "type": "halstead_volume",
             "threshold": defaults["max_halstead_volume"],
             "comparison": "<=",

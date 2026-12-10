@@ -5,7 +5,6 @@ from antipasta.core.model.config import AntipastaConfig
 DEFAULT_GATE_FIELDS = {
     "cyclomatic_complexity": "max_cyclomatic_complexity",
     "cognitive_complexity": "max_cognitive_complexity",
-    "maintainability_index": "min_maintainability_index",
     "halstead_volume": "max_halstead_volume",
     "halstead_difficulty": "max_halstead_difficulty",
     "halstead_effort": "max_halstead_effort",

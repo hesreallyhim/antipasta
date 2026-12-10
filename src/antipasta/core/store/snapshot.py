@@ -210,10 +210,6 @@ def _build_thresholds(config: AntipastaConfig) -> dict[str, dict[str, Any]]:
             "threshold": float(defaults.max_cognitive_complexity),
             "direction": "max",
         },
-        "maintainability_index": {
-            "threshold": float(defaults.min_maintainability_index),
-            "direction": "min",
-        },
         "halstead_volume": {
             "threshold": float(defaults.max_halstead_volume),
             "direction": "max",

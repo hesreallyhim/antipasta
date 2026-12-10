@@ -291,7 +291,7 @@ def test_inherited_gates_follow_defaults_from_each_layer(root: Path) -> None:
     write_config(
         user_config_path(),
         defaults={"max_halstead_difficulty": 4},
-        projects={str(root): {"defaults": {"min_maintainability_index": 70}}},
+        projects={str(root): {"defaults": {"max_halstead_volume": 700}}},
     )
     write_config(root / ".antipasta.yaml", defaults={"max_cyclomatic_complexity": 2})
     config = resolve_config(root).config
@@ -300,7 +300,7 @@ def test_inherited_gates_follow_defaults_from_each_layer(root: Path) -> None:
     gates = {metric.type.value: metric for metric in python.metrics}
     assert gates["cyclomatic_complexity"].threshold == 2
     assert gates["halstead_difficulty"].threshold == 4
-    assert gates["maintainability_index"].threshold == 70
+    assert gates["halstead_volume"].threshold == 700
     assert not gates["cognitive_complexity"].enabled
 
 

@@ -2,12 +2,27 @@
 // state, and the format / DOM / tooltip helpers used by every later file.
 // html.py concatenates assets/js/*.js in order into one strict-mode closure.
 
+// Old snapshots remain readable, but retired MI never contributes to a view.
+const RETIRED_METRIC = "maintainability_index";
+function withoutRetiredMetric(metrics) {
+  const kept = { ...(metrics || {}) };
+  delete kept[RETIRED_METRIC];
+  return kept;
+}
+function activeFile(entry) {
+  return { ...entry, metrics: withoutRetiredMetric(entry.metrics),
+    functions: (entry.functions || []).map((fn) => ({ ...fn, metrics: withoutRetiredMetric(fn.metrics) })),
+    violations: (entry.violations || []).filter((v) => v.type !== RETIRED_METRIC) };
+}
 const DATA = window.ANTIPASTA_DATA || {};
-const files = DATA.files || [];
+const files = (DATA.files || []).map(activeFile);
 const fileByPath = new Map(files.map((f) => [f.path, f]));
 const indexByPath = new Map(files.map((f, i) => [f.path, i]));
-const coverage = DATA.language_coverage || {};
-const project = DATA.project || [];
+const coverage = Object.fromEntries(Object.entries(DATA.language_coverage || {})
+  .map(([language, metrics]) => [language, metrics.filter((key) => key !== RETIRED_METRIC)]));
+const project = (DATA.project || []).map((entry) => ({ ...entry,
+  metrics: (entry.metrics || []).filter((m) => m.type !== RETIRED_METRIC),
+  violations: (entry.violations || []).filter((v) => v.type !== RETIRED_METRIC) }));
 const summary = DATA.summary || {};
 const totalFiles = summary.total_files ?? files.length;
 const baseline = DATA.baseline || null;
@@ -34,7 +49,7 @@ function soloCat() { return state.focus.size === 1 ? [...state.focus][0] : null;
 function shownViolations(f) { return (f.violations || []).filter((v) => isShown(categoryOf(v.type))); }
 
 const CANONICAL_METRICS = [
-  "cyclomatic_complexity", "cognitive_complexity", "maintainability_index",
+  "cyclomatic_complexity", "cognitive_complexity",
   "halstead_volume", "halstead_difficulty", "halstead_effort",
   "halstead_time", "halstead_bugs", "lines_of_code",
   "logical_lines_of_code", "source_lines_of_code", "comment_lines",
@@ -75,7 +90,7 @@ const METRIC_CAT = {
   single_responsibility_index: "solid",
   marker_density: "maintainability", comment_density: "maintainability", naming_antipatterns: "maintainability",
   duplication_ratio: "maintainability", clone_occurrences: "maintainability",
-  maintainability_index: "maintainability", hotspot: "maintainability",
+  hotspot: "maintainability",
   assertions_per_test: "test", mock_call_assertions: "test", big_literal_assertions: "test",
   test_churn_ratio: "test", co_churn_multiplicity: "test", suite_redundancy_index: "test", blast_radius: "test",
   code_churn: "vcs", change_coupling: "vcs",

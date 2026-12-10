@@ -95,25 +95,9 @@ CATEGORY_TABLES: dict[str, CategoryTable] = {
     "maintainability": CategoryTable(
         "Name",
         (
-            _col(
-                "MI",
-                "maintainability",
-                file_metric("maintainability_index"),
-                "maintainability_index",
-                1,
-                "min",
-            ),
             # Neither density summarizes usefully across files: a sum of
             # percentages is meaningless, and one file's value says nothing
             # about the set.
-            _col(
-                "Comment%",
-                "maintainability",
-                file_metric("comment_density"),
-                "comment_density",
-                1,
-                "none",
-            ),
             _col(
                 "Markers",
                 "maintainability",
@@ -122,10 +106,16 @@ CATEGORY_TABLES: dict[str, CategoryTable] = {
                 1,
                 "none",
             ),
+            _col(
+                "Comment%",
+                "maintainability",
+                file_metric("comment_density"),
+                "comment_density",
+                1,
+                "none",
+            ),
         ),
         "file",
-        ascending=True,
-        bound_label="Lowest",
     ),
     "solid": CategoryTable(
         "Module",
@@ -167,6 +157,8 @@ def _file_rows(
     for entry in snapshot.get("files", []):
         per_language = language_gates.get(str(entry.get("language", "")), {})
         values = [c.get(entry) for c in columns]
+        if all(value is None for value in values):
+            continue
         over = [
             is_over(per_language.get(c.metric), v) for c, v in zip(columns, values, strict=True)
         ]

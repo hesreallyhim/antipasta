@@ -74,7 +74,6 @@ Rows in the `Experimental` category are computed only when the feature is enable
 | `blast_radius` | Test quality | Covered file | `>= 0` | None | Python coverage data | coverage.py dynamic-context artifact | coverage.py artifact plus custom | Number of distinct tests executing a file. |
 | `code_churn` | VCS | File | `>= 0` | None | Any | Git history | git plus custom | Lines added plus deleted over the mined history window. |
 | `change_coupling` | VCS | File pair | `>= 3` | None | Any | Git history | git plus custom | Number of commits in which a file pair changed together. |
-| `maintainability_index` | Maintainability | File | `0..100` | `>= 50` in generated Python config | Python | None | Radon | Composite maintainability score from complexity, size, and Halstead data. |
 | `single_responsibility_index` | SOLID | Class | `>= 0` | None | Python, JS/TS | None | Custom | Excess cohesion components (beyond one) weighted by method complexity and class size; zero for cohesive classes and interfaces. |
 | `hotspot` | Maintainability | File | `>= 0` | None | Any | Git history and report snapshot with complexity for the file | git plus custom | Code churn multiplied by the file's highest cyclomatic complexity from a snapshot. |
 
@@ -130,8 +129,8 @@ Rows in the `Experimental` category are computed only when the feature is enable
 
 `src/antipasta/schemas/metrics-config.schema.json` is generated from `AntipastaConfig` by `cli/config/schema_generator.py` and lists every metric type in `MetricType`, in the same order. What the schema does not encode:
 
-- `MetricConfig.threshold` is a plain number in the schema; runtime validation rejects negative values, and metric-specific ranges live only in the six global default fields (`max_cyclomatic_complexity` `1..50`, `max_cognitive_complexity` `1..100`, `min_maintainability_index` `0..100`, `max_halstead_volume` `0..100000`, `max_halstead_difficulty` `0..100`, `max_halstead_effort` `0..1000000`).
-- Any metric may appear in any language's `metrics` list, but a gate on a metric that language's runners never emit never fires; JavaScript and TypeScript have no Halstead, maintainability index or cognitive complexity rows.
+- `MetricConfig.threshold` is a plain number in the schema; runtime validation rejects negative values, and metric-specific ranges live only in the five global default fields (`max_cyclomatic_complexity` `1..50`, `max_cognitive_complexity` `1..100`, `max_halstead_volume` `0..100000`, `max_halstead_difficulty` `0..100`, `max_halstead_effort` `0..1000000`).
+- Any metric may appear in any language's `metrics` list, but a gate on a metric that language's runners never emit never fires; JavaScript and TypeScript have no Halstead or cognitive complexity rows.
 - Project-, VCS- and coverage-scoped metrics are configured through their own blocks (`tree_shape`, `import_graph`, `experimental.narrative`, `duplication`) or by the artifacts they read, not through `languages[].metrics`.
 - `LanguageConfig.name` is a free string; the detector recognizes Python, JavaScript and TypeScript.
 - Unknown fields are schema-valid; the runtime models warn about unknown top-level keys.

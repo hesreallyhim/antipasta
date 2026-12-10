@@ -202,7 +202,7 @@ def complex_function(a, b, c, d):
 
     def test_generate_summary_with_violations(self, tmp_path: Path) -> None:
         """Test generating summary with violations."""
-        # Create a file that violates maintainability index
+        # Create a file with deeply nested control flow
         file_path = tmp_path / "unmaintainable.py"
         file_path.write_text(
             """
@@ -235,11 +235,6 @@ def x(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p):
                     name="python",
                     extensions=[".py"],
                     metrics=[
-                        MetricConfig(
-                            type=MetricType.MAINTAINABILITY_INDEX,
-                            threshold=80,  # High threshold
-                            comparison=ComparisonOperator.GE,
-                        ),
                         MetricConfig(
                             type=MetricType.CYCLOMATIC_COMPLEXITY,
                             threshold=5,

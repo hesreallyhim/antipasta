@@ -51,7 +51,6 @@ def test_unconfigured_known_language_falls_back_to_built_in_gates() -> None:
     assert gates["cyclomatic_complexity"].threshold == 8
     assert set(language_gates(AntipastaConfig(), "PYTHON")) == {
         "cyclomatic_complexity",
-        "maintainability_index",
         "halstead_volume",
         "halstead_difficulty",
         "halstead_effort",

@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Breaking
 
+* Retired the maintainability index from metric extraction, default thresholds, presets, terminal output and dashboard scoring. Remove `defaults.min_maintainability_index` and `type: maintainability_index` from existing configuration files. Historical snapshots remain readable, and retiring MI does not count as an improvement. Radon's other metrics and the Maintainability category remain available.
+
 * antipasta is a reporting tool, not a gate. `antipasta [PATH]...` runs the report; there is no threshold-based exit status anywhere. Exit status 1 means the analysis itself failed.
 * Removed: the `metrics` and `stats` commands, and the report options `--fail-on`, `--files`/`-f`, `--directory`/`-d`, `--threshold`/`-t`, `--include-pattern`/`-i`, `--no-gitignore` and `--force-analyze`. `antipasta report PATH` remains as a hidden alias.
 * The Makefile's `metrics*` targets are replaced by `report`, `report-html`, `report-json` and `report-by-module`; `self-check` and `metrics` are aliases for `report`.

@@ -24,7 +24,7 @@ def collect_basic_thresholds() -> dict[str, float]:
     """Collect basic complexity thresholds interactively.
 
     Returns:
-        Dictionary containing cyclomatic, cognitive, and maintainability thresholds.
+        Dictionary containing cyclomatic and cognitive thresholds.
     """
     click.echo("\nLet's set up your code quality thresholds:")
     click.echo("-" * 40)
@@ -47,15 +47,6 @@ def collect_basic_thresholds() -> dict[str, float]:
         default=_SHIPPED_DEFAULTS.max_cognitive_complexity,
         validator=lambda v: validate_with_pydantic("cognitive_complexity", v),
         help_text=f"ℹ️  Range: {cog_min}-{cog_max} (lower is stricter). Recommended: 15",
-    )
-
-    # Maintainability index
-    mi_min, mi_max = get_metric_constraints("maintainability_index")
-    thresholds["min_maintainability_index"] = prompt_with_validation(
-        "Minimum maintainability index",
-        default=_SHIPPED_DEFAULTS.min_maintainability_index,
-        validator=lambda v: validate_with_pydantic("maintainability_index", v),
-        help_text=f"ℹ️  Range: {mi_min}-{mi_max} (higher is stricter). Recommended: 50",
     )
 
     return thresholds

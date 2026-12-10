@@ -174,16 +174,14 @@ function hotspotKpiCard() {
   if (!hot) return kpiCard("Primary hotspot", "—", "no files", "none");
   const frac = clamp((hot.p - 0.7) / 0.8, 0, 1);
   const st = fileSeverity(hot.vc, hot.p);
-  // The ring reads maintainability index only where that gate is in force;
-  // otherwise it shows composite pressure, like the tiles.
-  const mi = gatedMi(hot.file);
-  const card = kpiCard("Primary hotspot", baseName(hot.file.path), overThreshold(hot.vc) + miSuffix(mi), st,
+  // The ring follows composite pressure, like the tiles.
+  const card = kpiCard("Primary hotspot", baseName(hot.file.path), overThreshold(hot.vc), st,
     { style: "font-size:16px;line-height:1.3;white-space:normal;word-break:break-all" });
   card.classList.add("has-ring");
   const ring = svgEl("svg", { class: "k-ring", viewBox: "0 0 48 48" });
   card.append(ring);
-  drawRing(ring, mi != null ? clamp(1 - mi / 100, 0, 1) : frac, st);
-  card.append(el("div", { class: "k-ringnum" }, mi != null ? String(Math.round(mi)) : `${Math.round(frac * 100)}%`));
+  drawRing(ring, frac, st);
+  card.append(el("div", { class: "k-ringnum" }, `${Math.round(frac * 100)}%`));
   card.style.cursor = "pointer";
   card.addEventListener("click", () => openFile(hot.i));
   return card;
@@ -228,7 +226,7 @@ function fileFixItem(f, i) {
   return {
     kind: "file", index: i,
     score: vc * 10 + p, sev: fileSeverity(vc, p), title: f.path,
-    why: fileNextStep(f) + miSuffix(gatedMi(f)),
+    why: fileNextStep(f),
   };
 }
 function solidFixItem(u, score, sev, why) {
@@ -387,14 +385,14 @@ function catMetricsSolid() {
   ], strip: stripSpec(units, SOFT.distance_tolerance, "distance from main sequence per module", 1) };
 }
 function catMetricsMaintainability() {
-  const mi = fileStat("maintainability_index");
-  const low = mi.gated ? mi.over
-    : files.filter((f) => f.metrics.maintainability_index != null && f.metrics.maintainability_index < 50).length;
-  const g = sharedGate("maintainability_index").gate;
+  const markers = fileStat("marker_density");
+  const marked = files.filter((f) => f.metrics.marker_density > 0).length;
+  const clones = bucketByType(buckets.maintainability, "clone_occurrences").length;
+  const g = sharedGate("marker_density").gate;
   return { nums: [
-    { v: low, l: mi.gated ? "files under MI threshold" : "files MI < 50 (no threshold)", over: mi.gated && low > 0 },
-    { v: mi.min == null ? "—" : fmt(mi.min), l: "lowest MI", over: mi.minOver },
-  ], strip: fileStrip("maintainability_index", g ? g.threshold : null, "maintainability index per file", 100) };
+    { v: markers.n ? marked : "—", l: "files with TODO/FIXME/HACK/XXX", over: false },
+    { v: clones || "—", l: "clone groups", over: false },
+  ], strip: fileStrip("marker_density", g ? g.threshold : null, "markers per 1,000 lines") };
 }
 function catMetricsExperimental() {
   const b = buckets.experimental;
