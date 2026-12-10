@@ -56,6 +56,30 @@ Run CI-parity checks through tox, including Python 3.11, Python 3.12, linting, t
 make check-ci
 ```
 
+## Refresh the dashboard after local checks
+
+After the initial `make install-dev`, run:
+
+```sh
+make check-dashboard
+```
+
+This runs formatting and lint checks, type checks, and pytest with branch coverage, in that order. If they succeed, it generates a new dashboard and replaces `antipasta-report.html` only after analysis succeeds. Keep that file open in a browser and reload it after each successful run to see current LOC, complexity, and the other measurements. A failed check or analysis leaves the previous dashboard in place; its generation timestamp still identifies the previous successful report. Coverage remains available separately in `htmlcov/index.html`.
+
+The target uses the existing virtual environment without reinstalling dependencies. To change the analyzed path, output file, or initial focus:
+
+```sh
+make check-dashboard REPORT_PATH=src REPORT_OUTPUT=local-dashboard.html REPORT_ARGS='--focus loc --focus complexity'
+```
+
+The repository includes an opt-in [manual pre-commit hook](https://pre-commit.com/#confining-hooks-to-run-at-certain-stages) for the same workflow:
+
+```sh
+venv/bin/pre-commit run check-dashboard --hook-stage manual --all-files
+```
+
+To run it automatically on commits, change that hook's `stages` to `[pre-commit, manual]` in `.pre-commit-config.yaml`, then run `make install-hooks`. The hook runs the complete checks once, without passing staged filenames to pytest or the report. During a commit, pre-commit temporarily hides unstaged changes, so that generated report describes the staged tree; use `make check-dashboard` directly for the current working tree. Keep generated HTML and coverage outputs ignored rather than committing them.
+
 ## Before Opening a Pull Request
 
 Before opening a pull request, run:

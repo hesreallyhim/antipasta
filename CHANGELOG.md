@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+* `make check-dashboard` runs formatting, lint, typing, and pytest with branch coverage before atomically refreshing the HTML dashboard. An optional manual pre-commit hook uses the same workflow; failed checks or analysis preserve the previous report.
+
 * `THIRD_PARTY_NOTICES.md` lists the bundled d3 library with its ISC license text and the runtime dependencies with their licenses; it ships in the wheel, and generated HTML reports carry the d3 notice next to the inlined bundle.
 * JavaScript and TypeScript structural rows come from a tree-sitter parse. JSX and TSX, object-literal methods, class fields holding arrows, getters, async generators, decorators and type-only imports are recognized; test callbacks are named by their title; the rows follow the Python rules (arity details, flags counted only when branched on, evidence-based module state) and only coupling stays approximate. tree-sitter and its JavaScript and TypeScript grammars are required dependencies.
 
@@ -36,6 +38,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * A `focus` setting: `focus: [loc, complexity]` in the configuration, or `--focus ID` (repeatable) for one run, limits the table and the dashboard to those metric categories. The snapshot records the selection; the dashboard also reads it from the URL hash and remembers it in local storage.
 
 ### Changed
+
+* `make test-cov` preserves pytest failures through coverage cleanup, and lint checks no longer modify source files.
 
 * A JavaScript `constructor` counts as setup for cohesion, like `__init__`; `index.ts` names its directory the way `__init__.py` does; `__tests__/` and `test/` directories and the `.mjs`, `.cjs`, `.mts` and `.cts` test suffixes count as test paths.
 

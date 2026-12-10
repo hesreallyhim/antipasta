@@ -16,3 +16,14 @@ repos:
       - id: ruff-format
       - id: ruff-check
         args: [--fix]
+
+  - repo: local
+    hooks:
+      - id: check-dashboard
+        name: Check code and refresh dashboard
+        entry: make check-dashboard
+        language: system
+        pass_filenames: false
+        always_run: true
+        require_serial: true
+        stages: [manual]
