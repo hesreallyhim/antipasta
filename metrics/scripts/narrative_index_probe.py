@@ -298,7 +298,7 @@ def classify_function(fn: ast.FunctionDef) -> str:
     """Trimodal classification: the violation is MIXING, not computing.
 
     narrator — advances the story via named project calls, no raw computation
-    computer — a leaf: raw computation, zero project calls (judged by leaf
+    computer — a leaf: raw computation, zero project calls (classified by leaf
                budgets: size/nesting/cognitive, not by narration)
     MIXED    — both in one body: two abstraction altitudes, the actual smell
     trivial  — too small to classify (< 3 statements)

@@ -22,6 +22,8 @@ def validate_with_pydantic(metric_type: str, value: str) -> float:
     Raises:
         click.BadParameter: If validation fails
     """
+    if metric_type not in MetricThresholds.model_fields:
+        raise click.BadParameter(f"Unsupported metric: {metric_type}")
     try:
         num = float(value)
         # Use Pydantic validation

@@ -1,14 +1,6 @@
 """Snapshot builder for the report command.
 
-Converts a list of :class:`FileReport` objects into a single JSON-serializable
-dictionary (the "snapshot") that both the ``--format json`` output and the
-offline HTML report consume.
-
-The treemap node table is deliberately built here, in Python, as an explicit
-``{id, parent, label, value}`` row set with a root node and every intermediate
-directory present.  This is the mixed-depth-tree fix documented in
-``docs/treemap_loc_fix.md``: the renderer (d3.stratify) must never see a node
-whose parent is missing.
+See docs/report-formats.md for the snapshot layout.
 """
 
 from __future__ import annotations
@@ -19,12 +11,12 @@ from typing import Any
 
 from antipasta import __version__
 from antipasta.core.model.config import AntipastaConfig
+from antipasta.core.model.gates import resolve_gates
 from antipasta.core.model.metrics import MetricResult
 from antipasta.core.model.violations import FileReport, ProjectReport, summarize_reports
 from antipasta.core.store.treemap import build_treemap_nodes
 
-# v2 (2026-07-04): adds the top-level "project" block (project-/directory-
-# scoped reports from the derivation stage; empty until derivers register).
+# Snapshot layout version; the keys are described in docs/report-formats.md.
 SCHEMA_VERSION = 2
 
 
@@ -40,6 +32,7 @@ def build_snapshot(
     root: Path | None = None,
     summary: dict[str, Any] | None = None,
     project_reports: list[ProjectReport] | None = None,
+    import_graph: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build a JSON-serializable snapshot of an analysis run.
 
@@ -80,9 +73,12 @@ def build_snapshot(
         "summary": summary,
         "thresholds": _build_thresholds(config),
         "language_coverage": _build_language_coverage(files),
+        "gates": resolve_gates(config, (entry["language"] for entry in files)),
+        "focus": list(config.focus),
         "files": files,
         "project": [report.to_dict() for report in (project_reports or [])],
         "treemap": build_treemap_nodes(files, root_label=root_path.name or str(root_path)),
+        "import_graph": import_graph or {"modules": {}, "edges": []},
     }
 
 
@@ -197,8 +193,10 @@ def _group_functions(metrics: list[MetricResult]) -> list[dict[str, Any]]:
 
 
 def _build_thresholds(config: AntipastaConfig) -> dict[str, dict[str, Any]]:
-    """Map metric types to their configured default threshold and direction.
+    """Map metric types to the global default threshold and direction.
 
+    These are the ``defaults`` block only; the per-language gates actually in
+    force are in the ``gates`` block. Kept so older readers keep working.
     ``direction`` is ``"max"`` when values at or below the threshold are good
     and ``"min"`` when values at or above the threshold are good.
     """
@@ -211,10 +209,6 @@ def _build_thresholds(config: AntipastaConfig) -> dict[str, dict[str, Any]]:
         "cognitive_complexity": {
             "threshold": float(defaults.max_cognitive_complexity),
             "direction": "max",
-        },
-        "maintainability_index": {
-            "threshold": float(defaults.min_maintainability_index),
-            "direction": "min",
         },
         "halstead_volume": {
             "threshold": float(defaults.max_halstead_volume),
@@ -234,8 +228,8 @@ def _build_thresholds(config: AntipastaConfig) -> dict[str, dict[str, Any]]:
 def _build_language_coverage(files: list[dict[str, Any]]) -> dict[str, list[str]]:
     """Compute which metric types were actually observed for each language.
 
-    The HTML report uses this for honest per-language coverage labels: a
-    metric a language's runners never produce must render neutral, not "good".
+    The HTML report uses this to label per-language coverage: a metric a
+    language's runners never produce renders as neutral rather than as passing.
     """
     coverage: dict[str, set[str]] = {}
     for entry in files:
@@ -246,8 +240,8 @@ def _build_language_coverage(files: list[dict[str, Any]]) -> dict[str, list[str]
     return {language: sorted(metrics) for language, metrics in sorted(coverage.items())}
 
 
-def collect_worst_functions(snapshot: dict[str, Any], limit: int) -> list[dict[str, Any]]:
-    """Rank functions by ``max(cyclomatic, cognitive)`` complexity, worst first.
+def collect_most_complex_functions(snapshot: dict[str, Any], limit: int) -> list[dict[str, Any]]:
+    """Rank functions by ``max(cyclomatic, cognitive)`` complexity, highest first.
 
     Functions with neither complexity metric are excluded.  Ties are broken
     by path/name for deterministic output.
@@ -271,33 +265,3 @@ def collect_worst_functions(snapshot: dict[str, Any], limit: int) -> list[dict[s
 
     rows.sort(key=lambda r: (-r["score"], r["path"], r["name"]))
     return rows[: limit if limit > 0 else len(rows)]
-
-
-def format_worst_functions_table(snapshot: dict[str, Any], limit: int) -> str:
-    """Format the worst-functions ranking as an aligned plain-text table."""
-    rows = collect_worst_functions(snapshot, limit)
-    if not rows:
-        return "No function-level complexity data available."
-
-    def fmt(value: float | None) -> str:
-        return "-" if value is None else f"{value:g}"
-
-    header = ("#", "score", "cyc", "cog", "function", "location")
-    body = [
-        (
-            str(rank),
-            fmt(row["score"]),
-            fmt(row["cyclomatic"]),
-            fmt(row["cognitive"]),
-            row["name"],
-            f"{row['path']}:{row['line']}" if row["line"] is not None else row["path"],
-        )
-        for rank, row in enumerate(rows, start=1)
-    ]
-    widths = [max(len(header[i]), *(len(line[i]) for line in body)) for i in range(len(header))]
-    lines = [
-        "  ".join(header[i].ljust(widths[i]) for i in range(len(header))),
-        "  ".join("-" * widths[i] for i in range(len(header))),
-    ]
-    lines.extend("  ".join(line[i].ljust(widths[i]) for i in range(len(header))) for line in body)
-    return "\n".join(lines)

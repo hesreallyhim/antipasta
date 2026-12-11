@@ -105,6 +105,8 @@ desktop.ini
 
 # Testing
 coverage/
+/htmlcov/
+/antipasta-report.html
 .nyc_output/
 test-results/
 junit.xml
@@ -146,3 +148,4 @@ test.csv
 # Internal development files
 __INTERNAL__/
 .coverage/
+INTERNAL/

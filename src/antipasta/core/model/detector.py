@@ -170,14 +170,21 @@ class LanguageDetector:
         return [path for path in file_paths if self.detect_language(path) == language]
 
 
+_TEST_DIRECTORIES = frozenset({"tests", "test", "__tests__"})
+_SCRIPT_EXTENSIONS = ("js", "jsx", "ts", "tsx", "mjs", "cjs", "mts", "cts")
+_TEST_SUFFIXES = ("_test.py",) + tuple(
+    f"{marker}.{extension}"
+    for extension in _SCRIPT_EXTENSIONS
+    for marker in ("_test", ".test", ".spec")
+)
+
+
 def is_test_path(path: str) -> bool:
-    """Path-convention test detection (pytest naming + tests directories)."""
+    """Path-convention test detection across Python and JS/TS suites."""
     from pathlib import PurePosixPath
 
-    name = PurePosixPath(path).name
+    posix = PurePosixPath(path)
+    in_test_directory = any(part in _TEST_DIRECTORIES for part in posix.parts[:-1])
     return (
-        "/tests/" in f"/{path}"
-        or path.startswith("tests/")
-        or name.startswith("test_")
-        or name.endswith("_test.py")
+        in_test_directory or posix.name.startswith("test_") or posix.name.endswith(_TEST_SUFFIXES)
     )

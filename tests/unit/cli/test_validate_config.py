@@ -20,7 +20,6 @@ class TestValidateConfigCommand:
                 """
 defaults:
   max_cyclomatic_complexity: 10
-  min_maintainability_index: 50
 
 languages:
   - name: python
@@ -42,6 +41,19 @@ use_gitignore: true
             assert "✅ Configuration file is valid" in result.output
             assert "Languages: 1" in result.output
             assert "python: 1 metrics" in result.output
+
+    def test_validate_preset_config(self) -> None:
+        """Test validating a preset-only configuration file."""
+        runner = CliRunner()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            config_file = Path(tmpdir) / "preset.yaml"
+            config_file.write_text("preset: compact\nprofile: relaxed\n")
+
+            result = runner.invoke(validate, [str(config_file)])
+
+            assert result.exit_code == 0
+            assert "Preset: compact (relaxed)" in result.output
+            assert "Languages: 3" in result.output
 
     def test_validate_invalid_config(self) -> None:
         """Test validating an invalid configuration file."""
@@ -68,7 +80,7 @@ languages:
             assert "Validation errors:" in result.output
 
     def test_validate_default_file(self) -> None:
-        """Test that validate defaults to .antipasta.yaml."""
+        """Validate discovers the current project layer when no path is supplied."""
         runner = CliRunner()
         with runner.isolated_filesystem():
             # Create .antipasta.yaml in the current directory
@@ -77,7 +89,6 @@ languages:
                 """
 defaults:
   max_cyclomatic_complexity: 10
-  min_maintainability_index: 50
 
 languages:
   - name: python
@@ -95,17 +106,19 @@ use_gitignore: true
             result = runner.invoke(validate)
 
             assert result.exit_code == 0
-            assert "✅ Configuration file is valid: .antipasta.yaml" in result.output
+            assert "✅ Configuration layers are valid" in result.output
+            assert ".antipasta.yaml: loaded" in result.output
 
     def test_validate_nonexistent_default_file(self) -> None:
-        """Test error when default .antipasta.yaml doesn't exist."""
+        """Missing optional configuration files still leave valid built-in defaults."""
         runner = CliRunner()
         with runner.isolated_filesystem():
             # Don't create .antipasta.yaml
             result = runner.invoke(validate)
 
-            assert result.exit_code == 2
-            assert "Path '.antipasta.yaml' does not exist" in result.output
+            assert result.exit_code == 0
+            assert "Configuration layers are valid" in result.output
+            assert "absent (optional)" in result.output
 
     def test_validate_malformed_yaml(self) -> None:
         """Test validating a malformed YAML file."""
@@ -136,7 +149,6 @@ languages:
                 """
 defaults:
   max_cyclomatic_complexity: 10
-  min_maintainability_index: 50
 
 languages:
   - name: python

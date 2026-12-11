@@ -8,8 +8,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
-# Constrained type definitions for each metric
-# These serve as the single source of truth for validation rules
+# The range of each metric. The threshold fields in config.py and the generated
+# JSON schema take their bounds from these types; edit the ranges here only.
 
 CyclomaticComplexity = Annotated[
     int, Field(ge=1, le=50, description="Cyclomatic complexity (1-50)")
@@ -17,10 +17,6 @@ CyclomaticComplexity = Annotated[
 
 CognitiveComplexity = Annotated[
     int, Field(ge=1, le=100, description="Cognitive complexity (1-100)")
-]
-
-MaintainabilityIndex = Annotated[
-    float, Field(ge=0, le=100, description="Maintainability index (0-100)")
 ]
 
 HalsteadVolume = Annotated[float, Field(ge=0, le=100000, description="Halstead volume (0-100000)")]
@@ -49,7 +45,6 @@ class MetricThresholds(BaseModel):
 
     cyclomatic_complexity: CyclomaticComplexity | None = None
     cognitive_complexity: CognitiveComplexity | None = None
-    maintainability_index: MaintainabilityIndex | None = None
     halstead_volume: HalsteadVolume | None = None
     halstead_difficulty: HalsteadDifficulty | None = None
     halstead_effort: HalsteadEffort | None = None

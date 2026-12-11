@@ -1,16 +1,5 @@
 #!/usr/bin/env python3
-"""Integration test for cognitive complexity feature.
-
-This test file verifies the complete integration of cognitive complexity
-metrics including:
-- Runner availability and initialization
-- Metric collection from Complexipy
-- Violation detection with configured thresholds
-- Integration with the aggregator
-
-Created during Complexipy integration debugging on 2025-01-27.
-Useful for verifying the full cognitive complexity pipeline works end-to-end.
-"""
+"""End-to-end tests for cognitive complexity: runner availability, collection, and violations."""
 
 from pathlib import Path
 

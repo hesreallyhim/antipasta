@@ -47,7 +47,6 @@ class TestConfigCommandGroup:
                 """
 defaults:
   max_cyclomatic_complexity: 10
-  min_maintainability_index: 50
 
 languages:
   - name: python
@@ -92,7 +91,9 @@ use_gitignore: true
 """
             )
 
-            result = runner.invoke(cli, ["config", "view", "--path", str(config_file)])
+            result = runner.invoke(
+                cli, ["config", "view", "--path", str(config_file), "--format", "summary"]
+            )
 
             assert result.exit_code == 0
             assert f"Configuration: {config_file}" in result.output
@@ -155,7 +156,7 @@ use_gitignore: true
         assert result.exit_code == 0
         # New commands should be visible
         assert "config" in result.output
-        assert "metrics" in result.output
+        assert "vcs" in result.output
 
         # Old commands should be hidden (not in main help)
         # They should not appear as top-level commands

@@ -14,12 +14,12 @@ class TestMetricThresholds:
         thresholds = MetricThresholds(
             cyclomatic_complexity=10,
             cognitive_complexity=50,
-            maintainability_index=75.5,
+            halstead_difficulty=75.5,
             halstead_volume=5000.0,
         )
         assert thresholds.cyclomatic_complexity == 10
         assert thresholds.cognitive_complexity == 50
-        assert thresholds.maintainability_index == 75.5
+        assert thresholds.halstead_difficulty == 75.5
         assert thresholds.halstead_volume == 5000.0
 
     def test_cyclomatic_complexity_constraints(self) -> None:
@@ -53,21 +53,6 @@ class TestMetricThresholds:
         # Invalid - above maximum
         with pytest.raises(ValidationError):
             MetricThresholds(cognitive_complexity=101)
-
-    def test_maintainability_index_constraints(self) -> None:
-        """Test maintainability index must be 0-100."""
-        # Valid boundaries
-        MetricThresholds(maintainability_index=0)  # min
-        MetricThresholds(maintainability_index=100)  # max
-        MetricThresholds(maintainability_index=50.5)  # float
-
-        # Invalid - below minimum
-        with pytest.raises(ValidationError):
-            MetricThresholds(maintainability_index=-1)
-
-        # Invalid - above maximum
-        with pytest.raises(ValidationError):
-            MetricThresholds(maintainability_index=101)
 
     def test_halstead_volume_constraints(self) -> None:
         """Test Halstead volume must be 0-100000."""
@@ -148,7 +133,7 @@ class TestMetricThresholds:
         # Empty model should be valid
         thresholds = MetricThresholds()
         assert thresholds.cyclomatic_complexity is None
-        assert thresholds.maintainability_index is None
+        assert thresholds.halstead_difficulty is None
         assert thresholds.halstead_volume is None
 
         # Partial model should be valid
@@ -169,25 +154,25 @@ class TestMetricThresholds:
             thresholds.cyclomatic_complexity = 100
 
         with pytest.raises(ValidationError):
-            thresholds.maintainability_index = -5
+            thresholds.halstead_difficulty = -5
 
     def test_model_dump(self) -> None:
         """Test model serialization."""
-        thresholds = MetricThresholds(cyclomatic_complexity=10, maintainability_index=75.5)
+        thresholds = MetricThresholds(cyclomatic_complexity=10, halstead_difficulty=75.5)
 
         data = thresholds.model_dump()
         assert data["cyclomatic_complexity"] == 10
-        assert data["maintainability_index"] == 75.5
+        assert data["halstead_difficulty"] == 75.5
         # Optional fields should be None
         assert data["cognitive_complexity"] is None
         assert data["halstead_volume"] is None
 
     def test_model_dump_exclude_none(self) -> None:
         """Test model serialization excluding None values."""
-        thresholds = MetricThresholds(cyclomatic_complexity=10, maintainability_index=75.5)
+        thresholds = MetricThresholds(cyclomatic_complexity=10, halstead_difficulty=75.5)
 
         data = thresholds.model_dump(exclude_none=True)
-        assert data == {"cyclomatic_complexity": 10, "maintainability_index": 75.5}
+        assert data == {"cyclomatic_complexity": 10, "halstead_difficulty": 75.5}
         # None values should not be included
         assert "cognitive_complexity" not in data
         assert "halstead_volume" not in data
@@ -213,18 +198,18 @@ class TestMetricThresholds:
             assert cc_prop.get("minimum") == 1
             assert cc_prop.get("maximum") == 50
 
-        # Check maintainability_index constraints
-        mi_prop = props["maintainability_index"]
-        if "anyOf" in mi_prop:
+        # Check halstead_difficulty constraints
+        difficulty_prop = props["halstead_difficulty"]
+        if "anyOf" in difficulty_prop:
             # Find the non-null schema
-            for sub_schema in mi_prop["anyOf"]:
+            for sub_schema in difficulty_prop["anyOf"]:
                 if sub_schema.get("type") == "number":
                     assert sub_schema.get("minimum") == 0
                     assert sub_schema.get("maximum") == 100
                     break
         else:
-            assert mi_prop.get("minimum") == 0
-            assert mi_prop.get("maximum") == 100
+            assert difficulty_prop.get("minimum") == 0
+            assert difficulty_prop.get("maximum") == 100
 
     def test_halstead_time_and_bugs_no_upper_limit(self) -> None:
         """Test that Halstead time and bugs have no upper limit."""

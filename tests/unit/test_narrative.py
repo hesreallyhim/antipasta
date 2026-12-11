@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from antipasta.core.derive.narrative import _ambient_names, classify, derive_narrative
-from antipasta.core.model.config import AntipastaConfig, NarrativeConfig
+from antipasta.core.model.config import AntipastaConfig, ExperimentalConfig, NarrativeConfig
 from antipasta.core.model.derivation import DerivationInput
 from antipasta.core.model.violations import ProjectReport
-from antipasta.runners.python.house_style import HouseStyleRunner
+from antipasta.experimental.narrative.deriver import _ambient_names, classify, derive_narrative
+from antipasta.runners.python.structural import StructuralRunner
 
 PROSE_MODULE = """\
 def publish(directory):
@@ -46,7 +46,7 @@ def fetch_users(directory):
 def _derive(
     root: Path, sources: dict[str, str], config: AntipastaConfig | None = None
 ) -> list[ProjectReport]:
-    runner = HouseStyleRunner()
+    runner = StructuralRunner()
     facts_by_file = {
         root / rel: runner.analyze(root / rel, content=src).facts for rel, src in sources.items()
     }
@@ -164,7 +164,7 @@ class TestModuleReports:
         gated = _derive(
             tmp_path,
             {"half.py": MIXED_MODULE},
-            AntipastaConfig(narrative=NarrativeConfig()),
+            AntipastaConfig(experimental=ExperimentalConfig(narrative=NarrativeConfig())),
         )
         half = next(r for r in gated if r.subject == "half")
         assert half.has_violations
@@ -203,7 +203,7 @@ class TestNameClarity:
         report = next(r for r in reports if r.subject == "junky")
         clarity = next(m for m in report.metrics if m.metric_type.value == "name_clarity")
         assert clarity.value < 0.4
-        assert "fn_hlpr" in (clarity.details or {})["worst"]
+        assert "fn_hlpr" in (clarity.details or {})["unclear_names"]
 
     def test_project_anchor_words_pass(self, tmp_path: Path) -> None:
         # "quix" is not English — but it IS this project's name, so the
@@ -221,7 +221,9 @@ class TestNameClarity:
         with_allow = _derive(
             tmp_path,
             {"m.py": source},
-            AntipastaConfig(narrative=NarrativeConfig(allowlist=["zorp"])),
+            AntipastaConfig(
+                experimental=ExperimentalConfig(narrative=NarrativeConfig(allowlist=["zorp"]))
+            ),
         )
 
         assert _rows(without, "m")["name_clarity"] < 1.0
@@ -252,10 +254,27 @@ class TestNamingAntipatterns:
 
         assert _rows(reports, "m")["naming_antipatterns"] == 0.0
 
+    def test_abstract_getter_is_not_a_contradiction(self, tmp_path: Path) -> None:
+        # asyncio's AbstractEventLoop.get_loop: a declaration, not a getter that
+        # returns nothing.
+        source = "class Loop:\n    def get_loop(self):\n        raise NotImplementedError\n"
+        reports = _derive(tmp_path, {"m.py": source})
+
+        assert _rows(reports, "m")["naming_antipatterns"] == 0.0
+
+    def test_narrowing_predicates_are_boolean(self, tmp_path: Path) -> None:
+        source = (
+            "from typing import TypeGuard\n"
+            "def is_model(x) -> TypeGuard[int]:\n    a = x\n    b = a\n    return bool(b)\n"
+        )
+        reports = _derive(tmp_path, {"m.py": source})
+
+        assert _rows(reports, "m")["naming_antipatterns"] == 0.0
+
 
 class TestLexiconUnits:
     def test_split_identifier(self) -> None:
-        from antipasta.core.derive.lexicon import split_identifier
+        from antipasta.experimental.narrative.lexicon import split_identifier
 
         assert split_identifier("getUsersByNameDesc") == [
             "get",
@@ -267,7 +286,7 @@ class TestLexiconUnits:
         assert split_identifier("fetch_users_v2") == ["fetch", "users", "v"]
 
     def test_junk_cannot_be_laundered(self) -> None:
-        from antipasta.core.derive.lexicon import JUNK_WORDS, harvest_anchors
+        from antipasta.experimental.narrative.lexicon import JUNK_WORDS, harvest_anchors
 
         anchors = harvest_anchors(["fn_tools"], ["FnHelper"])
         assert not (anchors & JUNK_WORDS)

@@ -17,16 +17,19 @@ from antipasta.core.model.config import AntipastaConfig
 from antipasta.core.model.derivation import DerivationInput
 from antipasta.core.model.metrics import FactRow
 from antipasta.core.model.violations import ProjectReport
-from antipasta.runners.python.house_style import HouseStyleRunner
+from antipasta.runners.python.structural import StructuralRunner
 
 
 def _facts(source: str) -> list[FactRow]:
-    return HouseStyleRunner().analyze(Path("m.py"), content=source).facts
+    return StructuralRunner().analyze(Path("m.py"), content=source).facts
 
 
 class TestAbstractnessClassification:
     def test_abstract_base_class_counts(self) -> None:
-        source = "from abc import ABC\nclass Port(ABC):\n    pass\nclass Impl:\n    pass\n"
+        source = (
+            "from abc import ABC\nclass Port(ABC):\n    pass\n"
+            "class Impl:\n    def go(self):\n        return 1\n"
+        )
         assert module_abstractness(_facts(source)) == 0.5
 
     def test_protocol_counts(self) -> None:
@@ -58,7 +61,58 @@ class TestAbstractnessClassification:
         assert module_abstractness(_facts(source)) == 1.0
 
     def test_concrete_class_is_zero(self) -> None:
-        assert module_abstractness(_facts("class Plain:\n    pass\n")) == 0.0
+        source = "class Plain:\n    def go(self):\n        return 1\n"
+        assert module_abstractness(_facts(source)) == 0.0
+
+    def test_data_carriers_do_not_count(self) -> None:
+        # An exceptions module, an enum, a named tuple: neither abstraction nor
+        # implementation, so the module has no abstractness at all.
+        source = (
+            "import enum\nfrom typing import NamedTuple\n"
+            "class AppError(Exception):\n    pass\n"
+            "class Mode(enum.Enum):\n    A = 1\n"
+            "class Pair(NamedTuple):\n    x: int\n"
+            "class Row:\n    def __repr__(self):\n        return 'Row'\n"
+        )
+        assert module_abstractness(_facts(source)) is None
+
+    def test_data_carriers_are_excluded_from_the_ratio(self) -> None:
+        source = (
+            "from abc import ABC\nclass Port(ABC):\n    pass\n"
+            "class PortError(Exception):\n    pass\n"
+            "class Impl:\n    def go(self):\n        return 1\n"
+        )
+        assert module_abstractness(_facts(source)) == 0.5
+
+    def test_not_implemented_stub_marks_class(self) -> None:
+        # asyncio's AbstractEventLoop convention: no abc, bodies raise.
+        source = (
+            "class Loop:\n"
+            "    def run(self):\n        raise NotImplementedError\n"
+            "    def stop(self):\n        self.running = False\n"
+        )
+        assert module_abstractness(_facts(source)) == 1.0
+
+    def test_ellipsis_stub_marks_class(self) -> None:
+        source = "class Reader:\n    def read(self) -> bytes:\n        ...\n"
+        assert module_abstractness(_facts(source)) == 1.0
+
+    def test_all_pass_bodies_is_an_interface(self) -> None:
+        # asyncio's BaseProtocol: every method is a no-op hook.
+        source = (
+            "class BaseProtocol:\n"
+            "    def connection_made(self, transport):\n        pass\n"
+            "    def connection_lost(self, exc):\n        pass\n"
+        )
+        assert module_abstractness(_facts(source)) == 1.0
+
+    def test_one_pass_hook_does_not_make_a_concrete_class_abstract(self) -> None:
+        source = (
+            "class Case:\n"
+            "    def setUp(self):\n        pass\n"
+            "    def run(self):\n        return self.setUp()\n"
+        )
+        assert module_abstractness(_facts(source)) == 0.0
 
     def test_classless_module_is_none(self) -> None:
         assert module_abstractness(_facts("def free():\n    return 1\n")) is None
@@ -80,7 +134,7 @@ class TestComposites:
 
 class TestDeriverIntegration:
     def _derive(self, root: Path, sources: dict[str, str]) -> list[ProjectReport]:
-        runner = HouseStyleRunner()
+        runner = StructuralRunner()
         facts_by_file = {
             root / rel: runner.analyze(root / rel, content=src).facts
             for rel, src in sources.items()

@@ -14,6 +14,7 @@ from antipasta.cli.config.config_generate.file_operations import save_config as 
 from antipasta.cli.config.config_generate.language_config import (
     create_javascript_config as _create_javascript_config,
     create_python_config as _create_python_config,
+    create_typescript_config as _create_typescript_config,
 )
 from antipasta.cli.config.config_generate.validation import (
     prompt_with_validation,
@@ -32,6 +33,10 @@ from antipasta.core.model.metrics import MetricType
 class TestValidateWithPydantic:
     """Test validate_with_pydantic function."""
 
+    def test_retired_metric_is_not_silently_accepted(self) -> None:
+        with pytest.raises(click.BadParameter, match="Unsupported metric: maintainability_index"):
+            validate_with_pydantic("maintainability_index", "50")
+
     def test_valid_cyclomatic_complexity(self) -> None:
         """Test valid cyclomatic complexity values."""
         assert validate_with_pydantic("cyclomatic_complexity", "10") == 10
@@ -47,15 +52,6 @@ class TestValidateWithPydantic:
         """Test cyclomatic complexity above maximum raises error."""
         with pytest.raises(click.BadParameter, match="Value must be <= 50"):
             validate_with_pydantic("cyclomatic_complexity", "51")
-
-    def test_maintainability_index_range(self) -> None:
-        """Test maintainability index validation."""
-        assert validate_with_pydantic("maintainability_index", "0") == 0
-        assert validate_with_pydantic("maintainability_index", "50.5") == 50.5
-        assert validate_with_pydantic("maintainability_index", "100") == 100
-
-        with pytest.raises(click.BadParameter, match="Value must be <= 100"):
-            validate_with_pydantic("maintainability_index", "101")
 
     def test_non_numeric_value(self) -> None:
         """Test non-numeric value raises error."""
@@ -185,14 +181,14 @@ class TestGenerateConfigCommand:
             mock_prompt.side_effect = [
                 "10",  # cyclomatic complexity
                 "15",  # cognitive complexity
-                "50",  # maintainability index
                 "",  # no additional patterns
             ]
 
             mock_confirm.side_effect = [
                 False,  # no advanced metrics
                 True,  # include Python
-                # False,  # no JavaScript
+                False,  # skip JavaScript
+                False,  # skip TypeScript
                 True,  # use gitignore
                 False,  # no test defaults
                 # File doesn't exist, so no overwrite prompt
@@ -215,7 +211,6 @@ class TestGenerateConfigCommand:
             mock_prompt.side_effect = [
                 "10",  # cyclomatic complexity
                 "15",  # cognitive complexity
-                "50",  # maintainability index
                 "1000",  # halstead volume
                 "10",  # halstead difficulty
                 "10000",  # halstead effort
@@ -226,7 +221,8 @@ class TestGenerateConfigCommand:
             mock_confirm.side_effect = [
                 True,  # advanced metrics
                 True,  # include Python
-                # True,  # include JavaScript
+                True,  # include JavaScript
+                True,  # include TypeScript
                 True,  # use gitignore
                 True,  # use test defaults
             ]
@@ -239,7 +235,11 @@ class TestGenerateConfigCommand:
             # Verify config content
             config = AntipastaConfig.from_yaml(output_path)
             assert config.defaults.max_halstead_volume == 1000
-            assert len(config.languages) == 1  # Python (JS not supported yet)
+            assert [language.name for language in config.languages] == [
+                "python",
+                "javascript",
+                "typescript",
+            ]
             assert "**/vendor/**" in config.ignore_patterns
 
     @patch("click.confirm")
@@ -253,11 +253,12 @@ class TestGenerateConfigCommand:
             mock_confirm.return_value = False  # Don't overwrite
 
             with patch("click.prompt") as mock_prompt:
-                mock_prompt.side_effect = ["10", "15", "50", ""]
+                mock_prompt.side_effect = ["10", "15", ""]
                 mock_confirm.side_effect = [
                     False,  # no advanced
                     True,  # Python
-                    # False,  # no JS
+                    False,  # skip JavaScript
+                    False,  # skip TypeScript
                     True,  # gitignore
                     False,  # no test defaults
                     False,  # Don't overwrite existing file
@@ -277,7 +278,6 @@ class TestCreateLanguageConfigs:
         defaults = {
             "max_cyclomatic_complexity": 10,
             "max_cognitive_complexity": 15,
-            "min_maintainability_index": 50,
             "max_halstead_volume": 1000,
             "max_halstead_difficulty": 10,
             "max_halstead_effort": 10000,
@@ -287,13 +287,13 @@ class TestCreateLanguageConfigs:
 
         assert config["name"] == "python"
         assert ".py" in config["extensions"]
-        assert len(config["metrics"]) == 6
+        assert len(config["metrics"]) == 5
 
         # Check all metric types are present
         metric_types = [m["type"] for m in config["metrics"]]
         assert "cyclomatic_complexity" in metric_types
         assert "cognitive_complexity" in metric_types
-        assert "maintainability_index" in metric_types
+        assert "maintainability_index" not in metric_types
         assert "halstead_volume" in metric_types
         assert "halstead_difficulty" in metric_types
         assert "halstead_effort" in metric_types
@@ -304,29 +304,45 @@ class TestCreateLanguageConfigs:
         assert cyclo_metric["comparison"] == "<="
 
     def test_create_javascript_config(self) -> None:
-        """Test JavaScript/TypeScript configuration creation."""
+        """Test JavaScript configuration creation."""
         defaults = {
             "max_cyclomatic_complexity": 10,
             "max_cognitive_complexity": 15,
-            "min_maintainability_index": 50,  # Not used for JS
         }
 
         config = _create_javascript_config(defaults)
 
         assert config["name"] == "javascript"
         assert ".js" in config["extensions"]
-        assert ".ts" in config["extensions"]
         assert ".jsx" in config["extensions"]
-        assert ".tsx" in config["extensions"]
-        assert len(config["metrics"]) == 2  # Only cyclomatic and cognitive
+        assert ".ts" not in config["extensions"]
+        assert len(config["metrics"]) == 1
 
         # Check metric types
         metric_types = [m["type"] for m in config["metrics"]]
         assert "cyclomatic_complexity" in metric_types
-        assert "cognitive_complexity" in metric_types
 
-        # Verify Halstead metrics are not included
+        # Verify unsupported threshold metrics are not included
+        assert "cognitive_complexity" not in metric_types
         assert "halstead_volume" not in metric_types
+
+    def test_create_typescript_config(self) -> None:
+        """Test TypeScript configuration creation."""
+        defaults = {"max_cyclomatic_complexity": 10}
+
+        config = _create_typescript_config(defaults)
+
+        assert config["name"] == "typescript"
+        assert ".ts" in config["extensions"]
+        assert ".tsx" in config["extensions"]
+        assert ".js" not in config["extensions"]
+        assert config["metrics"] == [
+            {
+                "type": "cyclomatic_complexity",
+                "threshold": 10,
+                "comparison": "<=",
+            }
+        ]
 
 
 class TestSaveConfig:
@@ -360,7 +376,6 @@ class TestSaveConfig:
             defaults=DefaultsConfig(
                 max_cyclomatic_complexity=5,
                 max_cognitive_complexity=10,
-                min_maintainability_index=70,
             ),
             languages=cast(
                 list[LanguageConfig],
@@ -408,7 +423,6 @@ class TestSaveConfig:
             defaults=DefaultsConfig(
                 max_cyclomatic_complexity=10,
                 max_cognitive_complexity=15,
-                min_maintainability_index=50,
             ),
             languages=[
                 LanguageConfig(

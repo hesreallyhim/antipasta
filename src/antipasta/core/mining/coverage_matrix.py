@@ -1,19 +1,6 @@
-"""Coverage-matrix analytics (track D2): redundancy and blast radius.
+"""Coverage-matrix analytics: suite redundancy and blast radius from a coverage.py artifact.
 
-Artifact ingestion, never execution: antipasta reads a coverage.py data file
-recorded with dynamic contexts (``pytest --cov --cov-context=test``) — the
-same provider posture as the llvm-cov discussion. From the test×line matrix:
-
-- **unique-coverage ratio** per test: lines only this test covers ÷ lines it
-  covers. Zero-unique tests are redundancy *candidates* (line subsumption is
-  not semantic redundancy — the honesty label rides in details).
-- **suite redundancy index**: 1 − greedy-set-cover size ÷ suite size — "this
-  share of tests adds no line coverage the rest doesn't already provide."
-- **blast radius** per file: distinct tests executing it — the direct
-  predictor of "a hundred tests break."
-
-The coverage package is an optional runtime dependency (present wherever
-pytest-cov is); absent, the loader raises a clear message.
+See docs/test-health.md.
 """
 
 from __future__ import annotations
@@ -133,7 +120,7 @@ def matrix_reports(matrix: CoverageMatrix) -> list[ProjectReport]:
             "greedy_cover_size": cover_size,
             "zero_unique_tests": len(zero_unique),
             "zero_unique_sample": zero_unique[:_TOP_LIMIT],
-            "note": "line-coverage subsumption; candidates, not verdicts",
+            "note": "line-coverage subsumption; candidates, not conclusions",
         },
     )
     reports = [ProjectReport(subject="suite-redundancy", metrics=[suite_row], violations=[])]

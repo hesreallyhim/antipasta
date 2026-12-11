@@ -13,7 +13,8 @@ from dataclasses import dataclass
 #: Metric deltas with absolute value at or below this are treated as noise.
 DEFAULT_EPSILON = 0.01
 
-#: Metrics where larger values are better (regression = negative delta).
+#: Retain direction for comparisons between historical snapshots. New analyses
+#: no longer emit MI; a metric absent on one side never produces a delta.
 MIN_DIRECTION_METRICS = frozenset({"maintainability_index"})
 
 
@@ -89,7 +90,7 @@ class SnapshotDiff:
 
     @property
     def regressions(self) -> list[FunctionDelta]:
-        """Functions that got worse, new violations first, worst delta first."""
+        """Functions whose complexity rose, new violations first, largest increase first."""
         worse = [fd for fd in self.function_deltas if fd.score_delta > 0 or fd.new_violation]
         return sorted(worse, key=lambda fd: (not fd.new_violation, -fd.score_delta, fd.path))
 

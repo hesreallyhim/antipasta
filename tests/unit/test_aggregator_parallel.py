@@ -68,7 +68,8 @@ class TestWorkerTask:
         types = {m.metric_type for m in metrics}
         assert MetricType.CYCLOMATIC_COMPLEXITY in types
         assert MetricType.COGNITIVE_COMPLEXITY in types
-        assert MetricType.MAINTAINABILITY_INDEX in types
+        assert MetricType.LINES_OF_CODE in types
+        assert "maintainability_index" not in {metric.value for metric in types}
 
     def test_returns_picklable_payload(self, tmp_path: Path) -> None:
         import pickle

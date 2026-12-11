@@ -34,6 +34,7 @@ def save_config(config: AntipastaConfig, output: Path) -> None:
         "",
     ])
 
+    _append_preset_block(yaml_lines, data)
     _append_defaults_block(yaml_lines, data.get("defaults", {}))
     _append_languages_block(yaml_lines, data.get("languages") or [])
     _append_ignore_patterns_block(yaml_lines, data.get("ignore_patterns", []))
@@ -43,6 +44,7 @@ def save_config(config: AntipastaConfig, output: Path) -> None:
         "# Whether to use .gitignore file for excluding files",
         f"use_gitignore: {_dump_scalar(data.get('use_gitignore', True))}",
     ])
+    _append_project_blocks(yaml_lines, data)
 
     # Write file
     try:
@@ -57,7 +59,7 @@ def save_config(config: AntipastaConfig, output: Path) -> None:
 
         click.echo(f"✅ Configuration saved to {output}")
         click.echo(f"\nRun 'antipasta config validate {output}' to verify.")
-        click.echo("Run 'antipasta metrics' to start analyzing your code!")
+        click.echo("Run 'antipasta report' to start analyzing your code!")
 
     except Exception as e:
         click.echo(f"❌ Error saving configuration: {e}", err=True)
@@ -68,7 +70,6 @@ def _append_defaults_block(yaml_lines: list[str], defaults: dict[str, Any]) -> N
     """Append the defaults section to the YAML output."""
     cyclo_max = _dump_scalar(defaults.get("max_cyclomatic_complexity", 10))
     cog_max = _dump_scalar(defaults.get("max_cognitive_complexity", 15))
-    maint_min = _dump_scalar(defaults.get("min_maintainability_index", 50))
     halstead_volume = _dump_scalar(defaults.get("max_halstead_volume", 1000))
     halstead_difficulty = _dump_scalar(defaults.get("max_halstead_difficulty", 10))
     halstead_effort = _dump_scalar(defaults.get("max_halstead_effort", 10000))
@@ -78,11 +79,27 @@ def _append_defaults_block(yaml_lines: list[str], defaults: dict[str, Any]) -> N
         "defaults:",
         f"  max_cyclomatic_complexity: {cyclo_max}",
         f"  max_cognitive_complexity: {cog_max}",
-        f"  min_maintainability_index: {maint_min}",
         "  # Halstead metrics (advanced)",
         f"  max_halstead_volume: {halstead_volume}",
         f"  max_halstead_difficulty: {halstead_difficulty}",
         f"  max_halstead_effort: {halstead_effort}",
+        "",
+    ])
+
+
+def _append_preset_block(yaml_lines: list[str], data: dict[str, Any]) -> None:
+    """Append preset/profile metadata."""
+    preset = data.get("preset")
+    profile = data.get("profile", "standard")
+    if preset is None and profile == "standard":
+        return
+    yaml_lines.extend([
+        "# Preset and strictness profile",
+    ])
+    if preset is not None:
+        yaml_lines.append(f"preset: {_dump_scalar(preset)}")
+    yaml_lines.extend([
+        f"profile: {_dump_scalar(profile)}",
         "",
     ])
 
@@ -125,6 +142,8 @@ def _append_single_language(yaml_lines: list[str], lang: dict[str, Any]) -> None
             f"        threshold: {threshold}",
             f"        comparison: {comparison}",
         ))
+        if metric.get("enabled") is False:
+            yaml_lines.append("        enabled: false")
         if index < len(metrics) - 1:
             yaml_lines.append("")
 
@@ -142,6 +161,31 @@ def _append_ignore_patterns_block(yaml_lines: list[str], patterns: list[str]) ->
     yaml_lines.append("ignore_patterns:")
     for pattern in patterns:
         yaml_lines.append(f"  - {_dump_scalar(pattern)}")
+
+
+def _append_project_blocks(yaml_lines: list[str], data: dict[str, Any]) -> None:
+    """Append optional project-scoped preset/config blocks."""
+    blocks = [
+        ("tree_shape", "# Directory exclusions and optional layer-order gates"),
+        ("import_graph", "# Import-cycle and stable-dependencies gates"),
+        ("duplication", "# Duplication gates"),
+        ("experimental", "# Opt-in experimental metrics (see docs/experimental_metrics.md)"),
+    ]
+    for key, comment in blocks:
+        value = data.get(key)
+        if value is not None:
+            _append_yaml_block(yaml_lines, key, value, comment)
+
+
+def _append_yaml_block(yaml_lines: list[str], key: str, value: Any, comment: str) -> None:
+    yaml_lines.extend(["", comment])
+    dumped = yaml.safe_dump(
+        {key: value},
+        allow_unicode=False,
+        default_flow_style=False,
+        sort_keys=False,
+    ).strip()
+    yaml_lines.extend(dumped.splitlines())
 
 
 def confirm_file_overwrite(output: Path) -> bool:

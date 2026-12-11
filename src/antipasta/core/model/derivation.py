@@ -1,15 +1,6 @@
 """The derivation stage: whole-program metrics over per-file facts.
 
-Derivers are the derive half of the extract/derive split (see
-docs/design/structural-metrics-caching.md): pure functions that receive every
-file's cached facts plus the live directory tree and produce project- or
-directory-scoped reports (dependency cycles, module tree shape, ...). They
-run on every analysis, uncached — measured at roughly three orders of
-magnitude cheaper than extraction, and recomputation is what keeps
-structure-only changes (renames, moves) always visible.
-
-Phase 0 ships the stage with no built-in derivers; phases 1+ register them
-(see docs/design/metrics-adoption-plan.md).
+See docs/architecture.md for the extract/derive split.
 """
 
 from __future__ import annotations
@@ -45,6 +36,10 @@ class AnalysisResult:
 
     file_reports: list[FileReport]
     project_reports: list[ProjectReport] = field(default_factory=list)
+    #: JSON-serializable module dependency graph for the HTML report's SOLID
+    #: view: ``{"modules": {name: {...}}, "edges": [[src, tgt], ...]}``. Empty
+    #: when no derivers run (Phase 0) or no import facts were collected.
+    import_graph: dict[str, object] = field(default_factory=dict)
 
     @property
     def has_project_violations(self) -> bool:

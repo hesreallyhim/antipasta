@@ -1,19 +1,8 @@
 """Pure diff logic between two report snapshots.
 
-``diff`` compares a baseline ("old") snapshot against a current ("new") one —
-both in the ``schema_version`` 1 layout produced by
-:mod:`antipasta.core.store.snapshot` — and returns a typed
-:class:`~antipasta.core.store.snapshot_diff_types.SnapshotDiff`.
-
-Design constraints:
-
-* **Pure**: no I/O.  Schema drift (a differing ``schema_version``) is recorded
-  in ``SnapshotDiff.warnings``; the CLI decides where to print it.
-* **Tolerant**: every snapshot key is read with defaults, non-numeric metric
-  values are skipped, and entries missing a ``path`` are ignored, so a
-  best-effort diff is produced even across schema drift.
-* **Direction-aware**: for metrics where higher is better (maintainability
-  index) a *negative* delta is the regression.
+``diff`` compares a baseline snapshot against a current one and returns a
+:class:`~antipasta.core.store.snapshot_diff_types.SnapshotDiff`. See
+docs/report-formats.md for the constraints.
 """
 
 from __future__ import annotations
@@ -143,12 +132,17 @@ def _bare_name(name: str) -> str:
     return name.rsplit("::", 1)[-1]
 
 
+def _is_current_violation(violation: Any) -> bool:
+    """Retirement of MI must not appear as a resolved code-quality issue."""
+    return isinstance(violation, dict) and violation.get("type") != "maintainability_index"
+
+
 def _violating_functions(entry: dict[str, Any]) -> set[str]:
     """Bare names of functions with at least one violation in this file entry."""
     return {
         _bare_name(violation["function"])
         for violation in entry.get("violations") or []
-        if isinstance(violation, dict) and isinstance(violation.get("function"), str)
+        if _is_current_violation(violation) and isinstance(violation.get("function"), str)
     }
 
 
@@ -233,7 +227,7 @@ def _violation_records(files: dict[str, dict[str, Any]]) -> dict[tuple[str, str,
     records: dict[tuple[str, str, str], str] = {}
     for path, entry in files.items():
         for violation in entry.get("violations") or []:
-            if not isinstance(violation, dict):
+            if not _is_current_violation(violation):
                 continue
             key = (path, str(violation.get("type")), str(violation.get("function")))
             records[key] = str(violation.get("message"))

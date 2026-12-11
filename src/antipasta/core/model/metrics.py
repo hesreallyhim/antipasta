@@ -16,7 +16,6 @@ class MetricType(StrEnum):
     """Types of code metrics supported."""
 
     CYCLOMATIC_COMPLEXITY = "cyclomatic_complexity"
-    MAINTAINABILITY_INDEX = "maintainability_index"
     HALSTEAD_VOLUME = "halstead_volume"
     HALSTEAD_DIFFICULTY = "halstead_difficulty"
     HALSTEAD_EFFORT = "halstead_effort"
@@ -28,12 +27,11 @@ class MetricType(StrEnum):
     SOURCE_LINES_OF_CODE = "source_lines_of_code"
     COMMENT_LINES = "comment_lines"
     BLANK_LINES = "blank_lines"
-    # House-style metrics (adoption plan, Phase 1). Informational-first:
+    # Structural per-function metrics (adoption plan, Phase 1). Informational-first:
     # none carries a default threshold; gates are opt-in per config.
     MESSAGE_CHAIN_DEPTH = "message_chain_depth"
     FUNCTION_ARITY = "function_arity"
     BOOLEAN_FLAG_PARAMETERS = "boolean_flag_parameters"
-    EXCEPTION_DISCIPLINE = "exception_discipline"
     GLOBAL_STATE_REACH = "global_state_reach"
     MARKER_DENSITY = "marker_density"
     COMMENT_DENSITY = "comment_density"
@@ -55,6 +53,7 @@ class MetricType(StrEnum):
     INSTABILITY = "instability"
     DEPENDENCY_CYCLES = "dependency_cycles"
     STABLE_DEPENDENCIES_VIOLATIONS = "stable_dependencies_violations"
+    DEFERRED_IMPORTS = "deferred_imports"
     # Main-Sequence composites (adoption plan, Phase 4). Informational-first;
     # all three are labeled approximations (Python abstractness is inferred
     # from abstract-base/Protocol/abstractmethod markers).
@@ -87,6 +86,21 @@ class MetricType(StrEnum):
     # Coverage-matrix analytics (track D2; artifact ingestion).
     SUITE_REDUNDANCY_INDEX = "suite_redundancy_index"
     BLAST_RADIUS = "blast_radius"
+
+
+#: Rows the runners always compute (they are cheap and cache-safe) but the
+#: engine drops unless the matching experimental feature is enabled.
+EXPERIMENTAL_METRICS: dict[str, frozenset[MetricType]] = {
+    "narrative": frozenset({
+        MetricType.EXPRESSION_FLATNESS,
+        MetricType.PIPELINE_LINEARITY,
+        MetricType.NARRATIVE_MIXED_FUNCTIONS,
+        MetricType.NARRATOR_BUDGET_EXCEEDED,
+        MetricType.COMPUTER_BUDGET_EXCEEDED,
+        MetricType.STEP_DOWN_ORDERING,
+        MetricType.NAME_CLARITY,
+    }),
+}
 
 
 @dataclass
@@ -134,15 +148,14 @@ class MetricResult:
 
 @dataclass
 class FactRow:
-    """A path-independent, judgment-free fact extracted from one file.
+    """A path- and configuration-independent fact extracted from one file.
 
     Facts are the extraction half of the extract/derive split for
-    whole-program metrics (see docs/design/structural-metrics-caching.md):
-    raw material like unresolved import statements or class declarations,
+    whole-program metrics: raw material like unresolved import statements or class declarations,
     cached content-addressed alongside metric rows and consumed by derivers.
     Two hard rules keep them cacheable: the payload must be reproducible from
-    the file's bytes alone (no location-derived data), and it carries no
-    judgment (config never influences extraction).
+    the file's bytes alone (no location-derived data), and it is
+    independent of configuration (thresholds and profiles never influence extraction).
     """
 
     kind: str
