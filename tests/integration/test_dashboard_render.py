@@ -1,4 +1,4 @@
-"""Opt-in dashboard rendering tests using Playwright’s isolated headless Chromium.
+"""Opt-in dashboard rendering tests using Playwright's isolated headless Chromium.
 
 Run with ``make test-browser``. Ordinary tests never discover or launch a browser.
 An explicitly requested browser run fails if its dependency or browser is missing.

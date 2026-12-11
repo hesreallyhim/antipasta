@@ -1,8 +1,7 @@
 """Python metric runner using radon's in-process API.
 
 Radon is imported as a library rather than spawned per file. The runner exposes
-complexity, Halstead metrics, and line counts; it does not calculate a composite
-maintainability index.
+complexity, Halstead metrics, and line counts.
 """
 
 from __future__ import annotations

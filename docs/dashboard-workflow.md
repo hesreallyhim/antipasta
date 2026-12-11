@@ -90,4 +90,4 @@ The report-only hook does not run tests. If you place it after separate check ho
 
 The integration point is the same for JavaScript, TypeScript, or another task runner: append `antipasta . --html` after the project's successful checks. For example, with Antipasta on `PATH`, `npm test && antipasta . --html --focus loc --focus complexity` generates the dashboard only when the tests pass. A CI job can run the same command and retain the HTML as an artifact.
 
-This workflow regenerates the report file; it does not start a file watcher or automatically reload browser tabs. Antipasta's own [contributor workflow](../CONTRIBUTING.md#refresh-the-dashboard-after-local-checks) uses this integration to inspect its source.
+This workflow regenerates the report file; it does not start a file watcher or automatically reload browser tabs.

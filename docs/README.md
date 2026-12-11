@@ -18,4 +18,3 @@
 | [dogfooding.md](dogfooding.md) | Why the repository's own configuration looks the way it does |
 | [proposals.md](proposals.md) | Ideas with their trade-offs, not scheduled |
 | [migration-2.0.md](migration-2.0.md) | Upgrade CLI usage, configuration, and CI exit-status handling from 1.x |
-| [ROADMAP.md](ROADMAP.md) | What comes next, informally |
