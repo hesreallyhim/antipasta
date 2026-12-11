@@ -17,4 +17,6 @@
 | [vcs-mining.md](vcs-mining.md) | Churn, change coupling, hotspots, test churn |
 | [dogfooding.md](dogfooding.md) | Why the repository's own configuration looks the way it does |
 | [proposals.md](proposals.md) | Ideas with their trade-offs, not scheduled |
+| [migration-2.0.md](migration-2.0.md) | Breaking CLI/config changes and the 2.0 release policy |
+| [stabilization-review.md](stabilization-review.md) | Review findings, regression evidence, and remaining release operations |
 | [ROADMAP.md](ROADMAP.md) | What comes next, informally |

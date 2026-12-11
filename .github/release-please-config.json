@@ -12,7 +12,8 @@
           "type": "generic",
           "path": "src/antipasta/__version__.py"
         }
-      ]
+      ],
+      "release-as": "2.0.0"
     }
   }
 }

@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * The narrative index is an opt-in experimental family (`experimental: {narrative: {}}` or `--experimental narrative`); the top-level `narrative` config key no longer exists.
 * The house-style runners are renamed to structural. `exception_discipline` and the tree-shape `fan_out_min`/`fan_out_max` keys are removed; directory fan-out is reported, not gated.
 * pydry-cli 0.1.0 or newer is required. Clone detection now skips trivial bodies by default (`duplication.ignore_trivial`, `duplication.min_statements`).
-* plotly and pandas moved to the `dev` extras; the DEMOS tree is gone.
+* plotly and pandas were removed from the dependencies; the DEMOS tree is gone.
 * The strictness profile `extreme` is renamed `strict`. Its thresholds are unchanged; `profile: extreme` now fails validation with a message naming the three valid profiles.
 
 ### Added
@@ -41,6 +41,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+* Dashboard browser tests are opt-in locally (`make test-browser`) and use an isolated Playwright headless shell. CI provisions the browser and requires those tests; ordinary tests never discover or launch installed Chrome. Lint validation no longer auto-fixes files.
+
 * Report files are published atomically by the CLI, including when invoked outside the Antipasta repository. Failed analysis or report writing preserves the previous output; browser opening and baseline filenames use the final output path.
 
 * `make test-cov` preserves pytest failures through coverage cleanup, and lint checks no longer modify source files.
@@ -57,6 +59,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Structural metrics (arity, flags, global state, naming antipatterns) measure what reviewers flag; cohesion and abstractness are calibrated against the benchmark corpora.
 
 ### Fixed
+
+* Cache identity includes parser extension and test-path classification, so warm and cold analyses agree after renames and across TS/TSX files.
+* Clone detection respects the selected files and exclusions. Dependency graphs retain constants-only modules and resolve relative imports from package entrypoints. Directory scans include `.mts` and `.cts` from the shared source extension registry.
+* Snapshots preserve distinct function identities and separate class measurements. Terminal and dashboard counts honor configured function/class/test gates and all comparison operators, including strict, equality, and zero thresholds.
+* Prerelease versions import correctly. Publication validates tests, installed artifacts, metadata, tags and commit identity before upload, then verifies the exact artifact from either index with retries.
 
 * Inherited thresholds are honored when a project configures only some languages.
 * Import graph resolution of absolute imports through the package name; deferred imports no longer form edges.
