@@ -42,7 +42,7 @@ dependencies = [
     "pydry-cli>=0.1.0",
     "click>=8.1.0",
     # 0.26.0 returns wrong start points and crashes on larger files with these grammars.
-    "tree-sitter>=0.25.2,<0.26",
+    "tree-sitter>=0.27.0,<0.28",
     "tree-sitter-javascript>=0.25.0",
     "tree-sitter-typescript>=0.23.2",
 ]
@@ -57,7 +57,7 @@ dev = [
     "mypy>=2.1.0",
     "tox>=4.56.2",
     "pre-commit>=4.5.0",
-    "types-PyYAML>=6.0",
+    "types-PyYAML>=6.0.12.20261206",
 ]
 
 [project.scripts]
