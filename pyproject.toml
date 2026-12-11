@@ -57,7 +57,7 @@ dev = [
     "mypy>=2.1.0",
     "tox>=4.56.2",
     "pre-commit>=4.5.0",
-    "types-PyYAML>=6.0",
+    "types-PyYAML>=6.0.12.20261206",
 ]
 
 [project.scripts]
