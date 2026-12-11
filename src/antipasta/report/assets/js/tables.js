@@ -4,17 +4,19 @@
 // ===== bullet bar ========================================================
 // Tier of a value against a gate: over it is "warn", 1.3× over is "bad".
 function gateSeverity(value, gate) {
-  return gate && value != null ? sevAbove(pressure(value, gate.threshold, gate.direction), 1, 1.3) : "none";
+  return gate && value != null ? sevAbove(gatePressure(value, gate), 1, 1.3) : "none";
 }
 // Inline bar of one value on a shared 0..max scale. A tick marks the gate and
 // the part past it takes the severity color; without a gate it is a plain bar.
 function bulletBar(value, gate, max) {
   const pct = (x) => `${(clamp(x / max, 0, 1) * 100).toFixed(1)}%`;
   const T = gate ? gate.threshold : null;
+  const split = gate?.direction === "max" && value > T;
+  const highlighted = gateViolated(value, gate) && !split;
   const bar = el("span", { class: "bullet", "data-sev": gateSeverity(value, gate) });
   const track = el("span", { class: "bl-track" },
-    el("span", { class: "bl-fill", style: `width:${pct(T == null ? value : Math.min(value, T))}` }));
-  if (T != null && value > T) {
+    el("span", { class: `bl-fill${highlighted ? " over" : ""}`, style: `width:${pct(split ? T : value)}` }));
+  if (split) {
     track.append(el("span", { class: "bl-fill over", style: `left:${pct(T)};width:calc(${pct(value)} - ${pct(T)})` }));
   }
   if (T != null) track.append(el("span", { class: "bl-tick", style: `left:${pct(T)}` }));
@@ -135,7 +137,7 @@ function fnPressure(row) {
   let p = null;
   for (const k of FN_PRESSURE_METRICS) {
     const g = gateFor(k, row.language);
-    if (g && row[k] != null) p = Math.max(p ?? 0, pressure(row[k], g.threshold, g.direction));
+    if (g && row[k] != null) p = Math.max(p ?? 0, gatePressure(row[k], g));
   }
   return p;
 }

@@ -31,6 +31,7 @@ classifiers = [
 ]
 
 dependencies = [
+    "packaging>=24.0",
     "radon>=6.0.0",
     "complexipy>=3.3.0",
     "lizard>=1.17",
@@ -47,6 +48,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+browser = ["playwright>=1.56"]
 dev = [
     "pytest>=7.4.0",
     "pytest-cov>=4.1.0",
@@ -75,7 +77,7 @@ packages = ["src/antipasta"]
 target-version = "py311"
 preview = true
 line-length = 100
-fix = true
+fix = false
 extend-exclude = ["__INTERNAL__"]
 
 [tool.ruff.lint]
@@ -121,7 +123,7 @@ show_error_context = true
 exclude = ["__INTERNAL__"]
 
 [[tool.mypy.overrides]]
-module = ["radon.*", "complexipy.*", "lizard.*"]
+module = ["radon.*", "complexipy.*", "lizard.*", "playwright.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
@@ -130,6 +132,7 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["browser: opt-in isolated browser integration tests"]
 python_files = ["test_*.py", "*_test.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]

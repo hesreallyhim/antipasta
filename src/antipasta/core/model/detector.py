@@ -36,6 +36,10 @@ EXTENSION_MAP = {
 }
 
 
+# Notebooks are detected but require a cell extractor before source analysis.
+SOURCE_EXTENSIONS = frozenset(EXTENSION_MAP) - {".ipynb"}
+
+
 class LanguageDetector:
     """Detects programming language from file paths and respects .gitignore."""
 

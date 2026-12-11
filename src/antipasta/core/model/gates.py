@@ -17,6 +17,15 @@ from antipasta.core.model.config import (
 from antipasta.core.model.detector import Language
 from antipasta.core.model.metrics import MetricType
 
+# Per-function Halstead values are informational; only their file totals are gated.
+INFORMATIONAL_FUNCTION_METRICS = frozenset({
+    MetricType.HALSTEAD_VOLUME,
+    MetricType.HALSTEAD_DIFFICULTY,
+    MetricType.HALSTEAD_EFFORT,
+    MetricType.HALSTEAD_TIME,
+    MetricType.HALSTEAD_BUGS,
+})
+
 #: Narrative count metrics that share one configured gate.
 NARRATIVE_COUNT_GATES = frozenset({
     "narrative_mixed_functions",

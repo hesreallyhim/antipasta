@@ -5,6 +5,7 @@ from pathlib import Path
 import tempfile
 
 from click.testing import CliRunner
+import pytest
 import yaml
 
 from antipasta.cli.config.config_view import view
@@ -312,14 +313,16 @@ languages: []
             # But no detailed validation errors shown with --no-validate
             assert "Configuration has validation errors" not in result.output
 
-    def test_view_default_config_file(self) -> None:
+    def test_view_default_config_file(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Default YAML output reflects the current project configuration."""
         runner = CliRunner()
-        with runner.isolated_filesystem():
-            # Create .antipasta.yaml in the current directory
-            config_file = Path(".antipasta.yaml")
-            config_file.write_text(
-                """
+        monkeypatch.chdir(tmp_path)
+        # Create .antipasta.yaml in the current directory
+        config_file = Path(".antipasta.yaml")
+        config_file.write_text(
+            """
 defaults:
   max_cyclomatic_complexity: 15
 
@@ -335,11 +338,11 @@ languages:
 ignore_patterns: []
 use_gitignore: true
 """
-            )
+        )
 
-            # Run view without --path argument
-            result = runner.invoke(view)
+        # Run view without --path argument
+        result = runner.invoke(view)
 
-            assert result.exit_code == 0
-            data = yaml.safe_load(result.stdout)
-            assert data["defaults"]["max_cyclomatic_complexity"] == 15
+        assert result.exit_code == 0
+        data = yaml.safe_load(result.stdout)
+        assert data["defaults"]["max_cyclomatic_complexity"] == 15

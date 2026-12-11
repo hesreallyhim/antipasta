@@ -25,25 +25,3 @@ OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
 TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 ```
-
-No other third-party code is copied into this repository or the wheel.
-
-## Runtime dependencies
-
-These are installed from PyPI alongside antipasta, not bundled; each ships its own license text in its distribution.
-
-| Package | Role in antipasta | License |
-| --- | --- | --- |
-| [radon](https://github.com/rubik/radon) | Python cyclomatic complexity, Halstead, maintainability index, line counts | MIT |
-| [complexipy](https://github.com/rohaquinlop/complexipy) | Python cognitive complexity | MIT |
-| [lizard](https://github.com/terryyin/lizard) | JavaScript and TypeScript cyclomatic complexity and line counts | MIT |
-| [tree-sitter](https://github.com/tree-sitter/py-tree-sitter) | Parser runtime for the JavaScript and TypeScript structural rows | MIT |
-| [tree-sitter-javascript](https://github.com/tree-sitter/tree-sitter-javascript) | JavaScript and JSX grammar | MIT |
-| [tree-sitter-typescript](https://github.com/tree-sitter/tree-sitter-typescript) | TypeScript and TSX grammars | MIT |
-| [pydry-cli](https://github.com/hesreallyhim/pydry) | Duplication detection | MIT |
-| [pydantic](https://github.com/pydantic/pydantic) | Configuration model and validation | MIT |
-| [PyYAML](https://pyyaml.org/) | Configuration files | MIT |
-| [pathspec](https://github.com/cpburnz/python-pathspec) | gitignore-style exclusion patterns | MPL-2.0 |
-| [click](https://github.com/pallets/click) | Command line | BSD-3-Clause |
-
-Metric definitions follow published work rather than copied code: cognitive complexity as specified by SonarSource, the maintainability index as implemented by radon, LCOM4 and Robert C. Martin's package metrics as described in the literature; see [docs/metrics-design.md](docs/metrics-design.md).

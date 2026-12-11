@@ -13,6 +13,7 @@ import click
 
 from antipasta.cli.report.measures import (
     file_over_count,
+    gate_pressure,
     gated_measurements,
     num,
     project_metric,
@@ -86,43 +87,23 @@ def _module_locator(snapshot: dict[str, Any]) -> str:
     return f"{best[1]} (D {best[0]:.2f})" if best else ""
 
 
-def _files_with(snapshot: dict[str, Any], key: str) -> int:
-    return sum(
-        1 for e in snapshot.get("files", []) if num(e.get("metrics", {}).get(key)) is not None
-    )
-
-
-def _modules_with(snapshot: dict[str, Any], key: str) -> int:
-    get = project_metric(key)
-    return sum(1 for e in snapshot.get("project", []) if get(e) is not None)
-
-
-def _project_rows_in(snapshot: dict[str, Any], category: str) -> int:
-    metrics = (m for e in snapshot.get("project", []) for m in e.get("metrics", []))
-    return sum(1 for m in metrics if METRIC_CATEGORIES.get(str(m.get("type", ""))) == category)
-
-
-def _maintainability_units(snapshot: dict[str, Any]) -> int:
-    """Count files and project measurements remaining after MI retirement."""
-    files = sum(
-        any(METRIC_CATEGORIES.get(key) == "Maintainability" for key in entry.get("metrics", {}))
-        for entry in snapshot.get("files", [])
-    )
-    return files + _project_rows_in(snapshot, "Maintainability")
-
-
-_UNIT_COUNTERS: dict[str, Callable[[dict[str, Any]], int]] = {
-    "loc": lambda s: _files_with(s, "lines_of_code"),
-    "maintainability": _maintainability_units,
-    "complexity": lambda s: sum(len(e.get("functions", [])) for e in s.get("files", [])),
-    "solid": lambda s: _modules_with(s, "instability"),
-}
-
-
 def _units(snapshot: dict[str, Any], cid: str) -> int:
     """How many units a category measured: files, functions, modules, or project rows."""
-    counter = _UNIT_COUNTERS.get(cid)
-    return counter(snapshot) if counter else _project_rows_in(snapshot, CATEGORY_IDS[cid])
+    category = CATEGORY_IDS[cid]
+    units = 0
+    for entry in snapshot.get("files", []):
+        scoped = [*entry.get("functions", []), *entry.get("classes", [])]
+        scoped_units = sum(_has_category(row, category) for row in scoped)
+        units += scoped_units or int(_has_category(entry, category))
+    project_units = sum(
+        any(METRIC_CATEGORIES.get(m.get("type")) == category for m in row.get("metrics", []))
+        for row in snapshot.get("project", [])
+    )
+    return units + project_units
+
+
+def _has_category(entry: dict[str, Any], category: str) -> bool:
+    return any(METRIC_CATEGORIES.get(key) == category for key in entry.get("metrics", {}))
 
 
 def _over_in(snapshot: dict[str, Any], gates: dict[str, Any], cid: str) -> int:
@@ -208,9 +189,8 @@ def _file_pressure(entry: dict[str, Any], language_gates: dict[str, Any]) -> tup
     """The measurement furthest past its threshold in a file, as (ratio, description)."""
     highest: tuple[float, str] = (0.0, "")
     for metric, value, gate, function in gated_measurements(entry, language_gates):
-        threshold = float(gate["threshold"]) or 1.0
-        higher_is_better = gate["comparison"] in (">=", ">")
-        ratio = (threshold / value if value else 2.0) if higher_is_better else value / threshold
+        threshold = float(gate["threshold"])
+        ratio = gate_pressure(value, gate)
         if ratio > highest[0]:
             where = f" in {function}" if function else ""
             highest = (

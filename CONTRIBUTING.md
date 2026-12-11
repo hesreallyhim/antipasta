@@ -16,7 +16,7 @@ Create the project virtual environment and install development dependencies:
 make install-dev
 ```
 
-The Makefile creates and uses a local `venv/` directory. You do not need to activate it for the documented Make targets.
+The Makefile creates and uses a local `venv/` directory and installs against `constraints/development.txt`, the tested development dependency baseline. CI and tox use the same constraints; a separate CI lane tests the latest compatible dependencies. Refresh constraints in a clean environment and validate both Python versions before updating them. You do not need to activate it for the documented Make targets.
 
 To install the repository's pre-commit hooks:
 
@@ -44,13 +44,17 @@ Run linting, type checking, and tests in the local virtual environment:
 make check
 ```
 
-Run the test suite only:
+Run the test suite without launching a browser:
 
 ```sh
 make test
 ```
 
-Run CI-parity checks through tox, including Python 3.11, Python 3.12, linting, type checking, and package validation:
+For dashboard browser tests, run `make install-browser` once, then `make test-browser`. These use Playwright's dedicated Chromium headless shell; ordinary test and coverage runs skip them. Explicit browser runs require that setup, and CI runs them before building the package.
+
+Python 3.11 and 3.12 are the currently verified support baseline. The package permits newer Python versions, but they are not yet part of the supported CI matrix. Node.js 24 is used for JavaScript scoring-contract tests; CI requires Node, while local runs skip those tests when it is absent.
+
+Run CI-parity checks through tox, including Python 3.11, Python 3.12, linting, type checking, isolated browser tests, and package validation:
 
 ```sh
 make check-ci
@@ -99,6 +103,8 @@ Keep pull requests focused. If a change affects behavior, include or update test
 
 antipasta uses Release Please for normal releases. Contributors do not need to bump versions, edit release notes, create tags, or publish packages manually.
 
+The next release is explicitly configured as 2.0.0 to reflect the documented breaking changes. After that release, remove the one-time `release-as` override from `.github/release-please-config.json` so later releases follow their commit history. See [the migration guide](docs/migration-2.0.md).
+
 Use conventional commit-style PR titles because the squash commit message is what Release Please uses to decide the next version:
 
 - `fix: ...` for patch releases
@@ -115,5 +121,7 @@ make check-ci
 ```
 
 Then review the Release Please PR, confirm the version and changelog are correct, merge it, and monitor the `Publish to PyPI` workflow. For a packaging smoke test before a production release, use the manual `Publish to PyPI` workflow with the `testpypi` target.
+
+The publishing workflow checks source and distribution versions against the tested commit, exercises the installed wheel outside the checkout, and verifies that the published wheel matches the tested artifact. Manual production dispatch requires a matching version tag. Before the first release, confirm release-app credentials, environment approvals, and trusted-publisher settings with a TestPyPI rehearsal.
 
 The older local upload flow is not the preferred path. Avoid publishing directly from a workstation unless the automated release pipeline is unavailable and the reason is documented in the release notes or follow-up issue.

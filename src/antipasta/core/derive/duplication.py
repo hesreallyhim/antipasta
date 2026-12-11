@@ -5,6 +5,7 @@ Runs only when a ``duplication`` block is configured. See docs/metrics-design.md
 
 from __future__ import annotations
 
+import ast
 from collections import defaultdict
 import importlib.util
 from pathlib import Path
@@ -32,7 +33,7 @@ def derive_duplication(derivation_input: DerivationInput) -> list[ProjectReport]
     if not pydry_available():
         return [_unavailable_report()]
 
-    groups = _exact_groups(derivation_input.root, config)
+    groups = _exact_groups(derivation_input, config)
     if not groups:
         return []
     sloc_by_file = _sloc_by_relative_path(derivation_input)
@@ -52,11 +53,20 @@ def _unavailable_report() -> ProjectReport:
     return ProjectReport(subject="duplication", metrics=[row], violations=[])
 
 
-def _exact_groups(root: Path, config: DuplicationConfig) -> list[Any]:
+def _exact_groups(derivation_input: DerivationInput, config: DuplicationConfig) -> list[Any]:
     from pydry.engine import exact_groups
 
+    # Supplying profiles bypasses pydry's recursive root scan. Selection and
+    # exclusions have already been resolved by the analysis pipeline.
+    selected = {
+        report.file_path.resolve()
+        for report in derivation_input.file_reports
+        if report.language == "python" and not report.error
+    }
+    profiles = [profile for path in sorted(selected) for profile in _file_profiles(path)]
     groups: list[Any] = exact_groups(
-        root,
+        derivation_input.root,
+        profiles=profiles,
         min_count=config.min_count,
         normalize_local_names=config.normalize_local_names,
         normalize_constants=config.normalize_constants,
@@ -64,6 +74,21 @@ def _exact_groups(root: Path, config: DuplicationConfig) -> list[Any]:
         ignore_trivial=config.ignore_trivial,
     )
     return groups
+
+
+def _file_profiles(path: Path) -> list[Any]:
+    """Adapt selected Python files to pydry's explicit-profile API."""
+    from pydry.analyze import iter_functions, profile_function
+
+    try:
+        module = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    except (OSError, UnicodeError, SyntaxError):
+        # Match pydry's non-strict scanning behavior for unreadable inputs.
+        return []
+    return [
+        profile_function(path, function, parents, is_method_flag=is_method)
+        for function, parents, is_method in iter_functions(module, top_level_only=False)
+    ]
 
 
 def _sloc_by_relative_path(derivation_input: DerivationInput) -> dict[str, float]:

@@ -12,6 +12,7 @@ function withoutRetiredMetric(metrics) {
 function activeFile(entry) {
   return { ...entry, metrics: withoutRetiredMetric(entry.metrics),
     functions: (entry.functions || []).map((fn) => ({ ...fn, metrics: withoutRetiredMetric(fn.metrics) })),
+    classes: (entry.classes || []).map((cls) => ({ ...cls, metrics: withoutRetiredMetric(cls.metrics) })),
     violations: (entry.violations || []).filter((v) => v.type !== RETIRED_METRIC) };
 }
 const DATA = window.ANTIPASTA_DATA || {};
@@ -211,7 +212,7 @@ function measuredMetricKeys(withFunctions) {
   const seen = new Set();
   for (const f of files) {
     for (const k of Object.keys(f.metrics)) seen.add(k);
-    if (withFunctions) for (const fn of f.functions || []) for (const k of Object.keys(fn.metrics)) seen.add(k);
+    if (withFunctions) for (const fn of [...(f.functions || []), ...(f.classes || [])]) for (const k of Object.keys(fn.metrics)) seen.add(k);
   }
   return seen;
 }

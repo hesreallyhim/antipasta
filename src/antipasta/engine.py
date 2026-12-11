@@ -17,7 +17,7 @@ from antipasta.core.model.config import (
 )
 from antipasta.core.model.derivation import AnalysisResult, DerivationInput, Deriver
 from antipasta.core.model.detector import Language, LanguageDetector
-from antipasta.core.model.gates import default_language_config
+from antipasta.core.model.gates import INFORMATIONAL_FUNCTION_METRICS, default_language_config
 from antipasta.core.model.metrics import (
     EXPERIMENTAL_METRICS,
     FactRow,
@@ -144,18 +144,6 @@ def _resolve_jobs(requested: int | None, task_count: int) -> int:
     return max(1, min(requested, task_count))
 
 
-# Per-function Halstead rows are informational: they feed `antipasta report`.
-# Thresholds keep applying to the file-level Halstead totals only, exactly as
-# they did before per-function Halstead extraction was added.
-_PER_FUNCTION_INFORMATIONAL: frozenset[MetricType] = frozenset({
-    MetricType.HALSTEAD_VOLUME,
-    MetricType.HALSTEAD_DIFFICULTY,
-    MetricType.HALSTEAD_EFFORT,
-    MetricType.HALSTEAD_TIME,
-    MetricType.HALSTEAD_BUGS,
-})
-
-
 class MetricAggregator:
     """Aggregates metrics and violations across multiple files."""
 
@@ -247,7 +235,7 @@ class MetricAggregator:
         for (file_path, language, lang_config), (metrics, facts, errors) in zip(
             work, collected, strict=True
         ):
-            if facts:
+            if facts or not errors:
                 facts_by_file[file_path] = facts
             file_reports.append(
                 self._finalize_report(file_path, language, metrics, errors, lang_config.metrics)
@@ -299,7 +287,7 @@ class MetricAggregator:
                 except OSError:
                     content = None
                 if content is not None:
-                    key = self.cache.key_for(content, language.value)
+                    key = self.cache.key_for(content, language.value, file_path)
                     cached = self.cache.get(key, file_path)
             keys.append(key)
             collected.append(cached)
@@ -409,10 +397,10 @@ class MetricAggregator:
             if not config_map[metric.metric_type].enabled:
                 continue
 
-            # Skip informational per-function rows (see _PER_FUNCTION_INFORMATIONAL)
+            # Skip informational per-function rows (see INFORMATIONAL_FUNCTION_METRICS)
             if (
                 metric.function_name is not None
-                and metric.metric_type in _PER_FUNCTION_INFORMATIONAL
+                and metric.metric_type in INFORMATIONAL_FUNCTION_METRICS
             ):
                 continue
 

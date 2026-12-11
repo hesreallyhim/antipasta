@@ -88,6 +88,17 @@ class MetricType(StrEnum):
     BLAST_RADIUS = "blast_radius"
 
 
+#: Metrics whose named subject is a class, never a function.
+CLASS_METRICS = frozenset({
+    MetricType.LACK_OF_COHESION,
+    MetricType.WEIGHTED_METHODS_PER_CLASS,
+    MetricType.COUPLING_BETWEEN_OBJECTS,
+    MetricType.DEPTH_OF_INHERITANCE_TREE,
+    MetricType.NUMBER_OF_CHILDREN,
+    MetricType.SINGLE_RESPONSIBILITY_INDEX,
+})
+
+
 #: Rows the runners always compute (they are cheap and cache-safe) but the
 #: engine drops unless the matching experimental feature is enabled.
 EXPERIMENTAL_METRICS: dict[str, frozenset[MetricType]] = {

@@ -97,7 +97,14 @@ def _build_graphs(
     for file_path, facts in derivation_input.facts_by_file.items():
         source = module_of.get(file_path)
         if source is not None:
-            _add_import_edges(source, facts, resolver, graph, deferred)
+            _add_import_edges(
+                source,
+                facts,
+                resolver,
+                graph,
+                deferred,
+                package_entry=file_path.stem in {"__init__", "index"},
+            )
     return graph, deferred
 
 
@@ -117,12 +124,14 @@ def _add_import_edges(
     resolver: _Resolver,
     graph: dict[str, set[str]],
     deferred: dict[str, set[str]],
+    *,
+    package_entry: bool = False,
 ) -> None:
     for fact in facts:
         if fact.kind != "import":
             continue
         bucket = graph if fact.payload.get("scope", "module") == "module" else deferred
-        for target in resolver.targets(fact.payload, source):
+        for target in resolver.targets(fact.payload, source, package_entry=package_entry):
             if target != source and not _is_ancestor_edge(source, target):
                 bucket[source].add(target)
 
@@ -148,9 +157,14 @@ class _Resolver:
         self.root_package = root_package
         self.root_is_package = root_is_package
 
-    def targets(self, payload: dict[str, Any], source: str) -> set[str]:
+    def targets(
+        self, payload: dict[str, Any], source: str, *, package_entry: bool = False
+    ) -> set[str]:
         level = payload["level"]
-        prefix = _import_prefix(payload["module"], level, source)
+        # Package entrypoints name their directory, but relative imports still
+        # resolve from inside that directory, just like ordinary module files.
+        context = f"{source}.__init__" if package_entry else source
+        prefix = _import_prefix(payload["module"], level, context)
         return self._resolve_statement(prefix, payload["names"], absolute=level == 0)
 
     def _resolve_statement(self, prefix: str, names: list[str], *, absolute: bool) -> set[str]:

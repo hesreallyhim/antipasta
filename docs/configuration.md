@@ -31,12 +31,6 @@ focus: [loc, complexity]
 - `config view` prints the effective merged configuration for the analysis root (`--format yaml|json|table|summary`), or an explicit file's raw YAML with `--path` and `--format raw`. `--sources` writes the layer that supplied each key to stderr, which is the way to see where a value came from.
 - `config path` prints the user file, project file, cache directory, and previous-run snapshot locations resolved on this machine.
 
-## Migrating configurations that used MI
-
-The maintainability index is retired. Remove `defaults.min_maintainability_index` and any `type: maintainability_index` entries from every active configuration layer, including user settings and project overrides. Validation names the retired setting if one remains. Other thresholds and the `maintainability` focus category remain available; that category now shows individual measurements rather than MI. No replacement composite is configured automatically.
-
-Previously saved JSON baselines remain usable. The retired metric is omitted from current dashboard views, and its removal is not counted as an improvement in code. Metric caches are invalidated automatically; no cache deletion is necessary.
-
 ## Environment variables
 
 - `ANTIPASTA_CONFIG`: path of the project configuration file, overridden by `--config`.

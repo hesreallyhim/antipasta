@@ -164,8 +164,8 @@ function legendLabels(selectedMetric, gate, mixed) {
   if (comparing()) return ["improved", "regressed vs baseline"];
   if (selectedMetric === PRESSURE_METRIC) return ["safe", "over threshold"];
   if (gate) {
-    return [gate.direction === "min" ? "high (good)" : "low (good)",
-      `${gate.direction === "min" ? "below" : "over"} threshold (${fmt(gate.threshold)})`];
+    return [`within threshold (${gate.comparison} ${fmt(gate.threshold)})`,
+      `over threshold (violates ${gate.comparison} ${fmt(gate.threshold)})`];
   }
   if (mixed) return ["within threshold", "over threshold (varies by language)"];
   return ["low", "high (relative scale, no threshold)"];

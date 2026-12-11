@@ -1,7 +1,5 @@
 # Proposals
 
-Ideas that are worth writing down but not worth building for a single user. Each one names the trade-off so it can be picked up later without re-deriving it.
-
 ## Optional CDN mode for the HTML report
 
 The report inlines d3 (about 280 KB) so the file renders from any `file://` URL or CI artifact store without a network. That is a portability choice, not a security one: a script loaded from a CDN with a subresource integrity hash has the same integrity guarantee, and the only extra cost of the CDN is that opening the report tells a third party that someone opened a report.

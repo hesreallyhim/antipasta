@@ -100,6 +100,24 @@ class TestComplexipyRunner:
         function_rows = [m for m in result.metrics if m.function_name]
         assert all(isinstance(m.line_number, int) and m.line_number > 0 for m in function_rows)
 
+    @pytest.mark.parametrize("from_file", [False, True])
+    def test_decorated_functions_use_declaration_lines(
+        self, runner: ComplexipyRunner, tmp_path: Path, from_file: bool
+    ) -> None:
+        source = (
+            "@first\n@second(option=True)\ndef run(value):\n    return value\n"
+            "class A:\n    @classmethod\n    @decorate(\n        option=True,\n    )\n"
+            "    async def run(cls, value):\n        return value\n"
+        )
+        path = tmp_path / "decorated.py"
+        path.write_text(source)
+        result = runner.analyze(path, content=None if from_file else source)
+        functions = [row for row in result.metrics if row.function_name]
+        assert [(row.function_name, row.line_number) for row in functions] == [
+            ("run", 3),
+            ("A::run", 10),
+        ]
+
     def test_unparseable_source_yields_no_metrics(self, runner: ComplexipyRunner) -> None:
         """Broken source produces an empty metric list, not a crash."""
         result = runner.analyze(Path("broken.py"), content="def broken(:\n")

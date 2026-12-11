@@ -49,7 +49,7 @@ class TestMetricsCache:
         self, cache: MetricsCache, tmp_path: Path
     ) -> None:
         original = tmp_path / "a.py"
-        key = cache.key_for(b"content", "python")
+        key = cache.key_for(b"content", "python", Path("a.py"))
         cache.put(key, _sample_metrics(original), [], [])
 
         renamed = tmp_path / "b" / "renamed.py"
@@ -63,11 +63,14 @@ class TestMetricsCache:
         assert all(m.file_path == renamed for m in metrics)
 
     def test_miss_on_absent_key(self, cache: MetricsCache, tmp_path: Path) -> None:
-        assert cache.get(cache.key_for(b"never stored", "python"), tmp_path / "x.py") is None
+        assert (
+            cache.get(cache.key_for(b"never stored", "python", Path("a.py")), tmp_path / "x.py")
+            is None
+        )
 
     def test_pre_retirement_cache_is_not_reused(self, cache: MetricsCache, tmp_path: Path) -> None:
         source = tmp_path / "a.py"
-        key = cache.key_for(b"content", "python")
+        key = cache.key_for(b"content", "python", Path("a.py"))
         cache.put(key, _sample_metrics(source), [], [])
         entry_path = cache._entry_path(key)
         entry = json.loads(entry_path.read_text())
@@ -78,13 +81,32 @@ class TestMetricsCache:
         assert cache.get(key, source) is None
 
     def test_content_changes_key(self, cache: MetricsCache) -> None:
-        assert cache.key_for(b"one", "python") != cache.key_for(b"two", "python")
+        assert cache.key_for(b"one", "python", Path("a.py")) != cache.key_for(
+            b"two", "python", Path("a.py")
+        )
 
     def test_language_changes_key(self, cache: MetricsCache) -> None:
-        assert cache.key_for(b"same", "python") != cache.key_for(b"same", "javascript")
+        assert cache.key_for(b"same", "python", Path("a.py")) != cache.key_for(
+            b"same", "javascript", Path("a.py")
+        )
+
+    def test_context_preserving_rename_reuses_key(self, cache: MetricsCache) -> None:
+        assert cache.key_for(b"same", "python", Path("one/a.py")) == cache.key_for(
+            b"same", "python", Path("two/b.py")
+        )
+
+    def test_pre_context_cache_is_not_reused(self, cache: MetricsCache) -> None:
+        source = Path("a.py")
+        key = cache.key_for(b"content", "python", source)
+        cache.put(key, _sample_metrics(source), [], [])
+        entry_path = cache._entry_path(key)
+        entry = json.loads(entry_path.read_text())
+        entry["v"] = 3
+        entry_path.write_text(json.dumps(entry))
+        assert cache.get(key, source) is None
 
     def test_corrupt_entry_is_a_miss(self, cache: MetricsCache, tmp_path: Path) -> None:
-        key = cache.key_for(b"content", "python")
+        key = cache.key_for(b"content", "python", Path("a.py"))
         cache.put(key, _sample_metrics(tmp_path / "a.py"), [], [])
         entry_path = cache._entry_path(key)
         entry_path.write_text("{not json")
@@ -92,14 +114,14 @@ class TestMetricsCache:
         assert cache.get(key, tmp_path / "a.py") is None
 
     def test_error_results_are_not_cached(self, cache: MetricsCache, tmp_path: Path) -> None:
-        key = cache.key_for(b"content", "python")
+        key = cache.key_for(b"content", "python", Path("a.py"))
         cache.put(key, [], [], ["runner exploded"])
 
         assert cache.get(key, tmp_path / "a.py") is None
 
     def test_disabled_cache_never_stores(self, tmp_path: Path) -> None:
         cache = MetricsCache(cache_dir=tmp_path / "store", enabled=False)
-        key = cache.key_for(b"content", "python")
+        key = cache.key_for(b"content", "python", Path("a.py"))
         cache.put(key, _sample_metrics(tmp_path / "a.py"), [], [])
 
         assert cache.get(key, tmp_path / "a.py") is None
@@ -112,7 +134,7 @@ class TestMetricsCache:
         assert cache.enabled is False
 
     def test_clear_removes_store(self, cache: MetricsCache, tmp_path: Path) -> None:
-        key = cache.key_for(b"content", "python")
+        key = cache.key_for(b"content", "python", Path("a.py"))
         cache.put(key, _sample_metrics(tmp_path / "a.py"), [], [])
         assert cache.get(key, tmp_path / "a.py") is not None
 
@@ -123,6 +145,44 @@ class TestMetricsCache:
 
 class TestAggregatorCacheIntegration:
     """The aggregator serves warm runs from the cache without re-analysis."""
+
+    @pytest.mark.parametrize(
+        ("first_name", "second_name", "source"),
+        [
+            ("helper.py", "test_helper.py", "def test_example():\n    assert True\n"),
+            ("helper.py", "tests/helper.py", "def test_example():\n    assert True\n"),
+            (
+                "helper.js",
+                "helper.test.js",
+                "function test_example() { expect(true).toBe(true); }\n",
+            ),
+            ("helper.ts", "helper.tsx", "const f = (x: number) => <number>x;\n"),
+        ],
+    )
+    @pytest.mark.parametrize("reverse", [False, True])
+    def test_path_context_change_matches_cold_analysis(
+        self,
+        tmp_path: Path,
+        first_name: str,
+        second_name: str,
+        source: str,
+        reverse: bool,
+    ) -> None:
+        paths = [tmp_path / first_name, tmp_path / second_name]
+        for path in paths:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(source)
+        if reverse:
+            paths.reverse()
+        cached = MetricAggregator(
+            AntipastaConfig(), cache=MetricsCache(cache_dir=tmp_path / "store")
+        )
+        uncached = MetricAggregator(AntipastaConfig(), cache=MetricsCache(enabled=False))
+        cached.analyze_files([paths[0]], jobs=1)
+        warm = cached.analyze_files([paths[1]], jobs=1)[0]
+        cold = uncached.analyze_files([paths[1]], jobs=1)[0]
+        assert [row.to_dict() for row in warm.metrics] == [row.to_dict() for row in cold.metrics]
+        assert warm.error == cold.error
 
     def test_second_run_skips_collection(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

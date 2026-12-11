@@ -213,26 +213,28 @@ class TestSaveBaseline:
         saved = json.loads((tmp_path / "report.baseline.json").read_text())
         assert "baseline" not in saved
 
-    def test_defaults_to_report_baseline_json_without_output(self, tmp_path: Path) -> None:
+    def test_defaults_to_report_baseline_json_without_output(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """With data on stdout there is no 'next to', so antipasta-report.baseline.json."""
         (tmp_path / "sample.py").write_text(SIMPLE_SOURCE)
         runner = CliRunner()
-        with runner.isolated_filesystem(temp_dir=tmp_path) as fs:
-            result = runner.invoke(
-                report,
-                [
-                    str(tmp_path),
-                    "--format",
-                    "json",
-                    "--save-baseline",
-                ],
-            )
+        monkeypatch.chdir(tmp_path)
+        result = runner.invoke(
+            report,
+            [
+                str(tmp_path),
+                "--format",
+                "json",
+                "--save-baseline",
+            ],
+        )
 
-            assert result.exit_code == 0, result.output
-            saved = json.loads((Path(fs) / "antipasta-report.baseline.json").read_text())
-            assert saved["schema_version"] == 2
-            # stdout still carries the snapshot without the diff
-            assert json.loads(result.stdout)["schema_version"] == 2
+        assert result.exit_code == 0, result.output
+        saved = json.loads((tmp_path / "antipasta-report.baseline.json").read_text())
+        assert saved["schema_version"] == 2
+        # stdout still carries the snapshot without the diff
+        assert json.loads(result.stdout)["schema_version"] == 2
 
     def test_roundtrip_save_then_diff(self, tmp_path: Path) -> None:
         """The advertised two-command workflow works end to end."""

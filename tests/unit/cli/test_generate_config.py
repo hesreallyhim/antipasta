@@ -5,6 +5,7 @@ import tempfile
 from unittest.mock import patch
 
 from click.testing import CliRunner
+import pytest
 
 from antipasta.cli.config.config_generate import generate
 from antipasta.core.model.config import AntipastaConfig
@@ -202,18 +203,18 @@ class TestGenerateConfigCommand:
             assert "old content" not in content
             assert "# antipasta configuration file" in content
 
-    def test_default_output_path(self) -> None:
+    def test_default_output_path(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         """Generate in the user config directory without creating project config."""
         runner = CliRunner()
-        with runner.isolated_filesystem():
-            user_dir = Path.cwd() / "user-config"
-            result = runner.invoke(
-                generate, ["--non-interactive"], env={"XDG_CONFIG_HOME": str(user_dir)}
-            )
+        monkeypatch.chdir(tmp_path)
+        user_dir = Path.cwd() / "user-config"
+        result = runner.invoke(
+            generate, ["--non-interactive"], env={"XDG_CONFIG_HOME": str(user_dir)}
+        )
 
-            assert result.exit_code == 0
-            assert (user_dir / "antipasta" / "config.yaml").exists()
-            assert not Path(".antipasta.yaml").exists()
+        assert result.exit_code == 0
+        assert (user_dir / "antipasta" / "config.yaml").exists()
+        assert not Path(".antipasta.yaml").exists()
 
     def test_generated_config_has_helpful_comments(self) -> None:
         """Test that generated config includes helpful comments."""

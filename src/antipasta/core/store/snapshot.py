@@ -12,7 +12,7 @@ from typing import Any
 from antipasta import __version__
 from antipasta.core.model.config import AntipastaConfig
 from antipasta.core.model.gates import resolve_gates
-from antipasta.core.model.metrics import MetricResult
+from antipasta.core.model.metrics import CLASS_METRICS, MetricResult
 from antipasta.core.model.violations import FileReport, ProjectReport, summarize_reports
 from antipasta.core.store.treemap import build_treemap_nodes
 
@@ -84,6 +84,8 @@ def build_snapshot(
 
 def _build_file_entry(report: FileReport, root: Path) -> dict[str, Any]:
     """Build the per-file snapshot entry."""
+    functions = _group_subjects(report.metrics, class_scope=False)
+    classes = _group_subjects(report.metrics, class_scope=True)
     return {
         "path": _relative_posix_path(report.file_path, root),
         "language": report.language,
@@ -93,8 +95,9 @@ def _build_file_entry(report: FileReport, root: Path) -> dict[str, Any]:
             for metric in report.metrics
             if metric.function_name is None
         },
-        "violations": [violation.to_dict() for violation in report.violations],
-        "functions": _group_functions(report.metrics),
+        "violations": _build_violations(report, functions, classes),
+        "functions": functions,
+        "classes": classes,
     }
 
 
@@ -106,90 +109,139 @@ def _relative_posix_path(file_path: Path, root: Path) -> str:
         return file_path.as_posix()
 
 
-def _function_identity(metric: MetricResult) -> tuple[str, str | None]:
-    """Return ``(bare_name, qualified_name)`` for a per-function metric row.
-
-    Runners disagree on naming: complexipy emits ``Class::method``, radon's
-    cyclomatic rows emit ``method`` with the class in ``details.classname``,
-    and radon's Halstead rows emit only the bare name.  Deriving both forms
-    lets rows for the same function merge into one entry.
-    """
+def _qualified_name(metric: MetricResult) -> str:
+    """Normalize the naming conventions of the different metric producers."""
     name = metric.function_name or ""
-    if "::" in name:
-        return name.rsplit("::", 1)[1], name
-    details = metric.details or {}
-    classname = details.get("classname")
-    if classname:
-        return name, f"{classname}::{name}"
-    return name, None
+    classname = (metric.details or {}).get("classname")
+    return f"{classname}::{name}" if classname and "::" not in name else name
 
 
-def _select_per_function_rows(metrics: list[MetricResult]) -> list[MetricResult]:
-    """Keep only real per-function rows (drop file-level aggregates)."""
+def _select_subject_rows(metrics: list[MetricResult], class_scope: bool) -> list[MetricResult]:
+    """Separate function and class rows, excluding file-level aggregates."""
     return [
         metric
         for metric in metrics
         if metric.function_name is not None
+        and (metric.metric_type in CLASS_METRICS) == class_scope
         and (metric.details or {}).get("type") not in _AGGREGATE_ROW_TYPES
     ]
 
 
-def _index_qualified_names(rows: list[MetricResult]) -> dict[str, set[str]]:
-    """Map each bare function name to the qualified forms seen for it."""
-    qualified_by_bare: dict[str, set[str]] = {}
+def _positioned_names(rows: list[MetricResult]) -> dict[tuple[str, int], set[str]]:
+    """Index qualified spellings by bare name AND position, never name alone."""
+    names: dict[tuple[str, int], set[str]] = {}
     for metric in rows:
-        bare, qualified = _function_identity(metric)
-        variants = qualified_by_bare.setdefault(bare, set())
-        if qualified is not None:
-            variants.add(qualified)
-    return qualified_by_bare
+        if metric.line_number is not None:
+            name = _qualified_name(metric)
+            key = (name.rsplit("::", 1)[-1], metric.line_number)
+            names.setdefault(key, set()).add(name)
+    return names
 
 
-def _resolve_group_key(
-    metric: MetricResult, qualified_by_bare: dict[str, set[str]]
-) -> tuple[str, str]:
-    """Return ``(group_key, display_name)`` for a per-function metric row."""
-    bare, qualified = _function_identity(metric)
-    variants = qualified_by_bare[bare]
-    if len(variants) <= 1:
-        # Unambiguous: merge all runners' rows under the bare name and
-        # display the qualified form when one runner provided it.
-        return bare, next(iter(variants), bare)
-    # Ambiguous (same bare name under several classes): split by qualified
-    # form; unqualified rows stay under the bare name.
-    key = qualified or bare
-    return key, key
+def _located_key(
+    metric: MetricResult, names: dict[tuple[str, int], set[str]]
+) -> tuple[str, int | None]:
+    """Prefer the qualified spelling seen at this same source position."""
+    name = _qualified_name(metric)
+    if name == "(anonymous)":
+        name = _anonymous_alias(metric.line_number, names)
+    if metric.line_number is not None and "::" not in name:
+        candidates = names.get((name, metric.line_number), set())
+        qualified = {candidate for candidate in candidates if "::" in candidate}
+        if len(qualified) == 1:
+            name = next(iter(qualified))
+    return name, metric.line_number
 
 
-def _merge_metric_into_entry(entry: dict[str, Any], metric: MetricResult) -> None:
-    """Fold one metric row into a grouped function entry (earliest line wins)."""
-    if metric.line_number is not None and (
-        entry["line"] is None or metric.line_number < entry["line"]
-    ):
-        entry["line"] = metric.line_number
-    entry["metrics"][metric.metric_type.value] = metric.value
+def _anonymous_alias(line: int | None, names: dict[tuple[str, int], set[str]]) -> str:
+    """Use a callback's descriptive name when its source position is unique."""
+    aliases = {
+        candidate
+        for (_, position), candidates in names.items()
+        if position == line
+        for candidate in candidates
+        if candidate != "(anonymous)"
+    }
+    return next(iter(aliases)) if len(aliases) == 1 else "(anonymous)"
 
 
-def _group_functions(metrics: list[MetricResult]) -> list[dict[str, Any]]:
-    """Group per-function metric rows into one entry per function.
+def _compatible_name(name: str, candidate: str) -> bool:
+    return candidate == name or ("::" not in name and candidate.rsplit("::", 1)[-1] == name)
 
-    Rows are grouped by bare function name unless a file contains the same
-    bare name under multiple qualified forms (e.g. ``A::run`` and ``B::run``),
-    in which case qualified rows split into their own entries.
+
+def _unlocated_key(
+    metric: MetricResult, located: set[tuple[str, int | None]]
+) -> tuple[str, int | None] | None:
+    """Merge old/unlocated rows only when their owner is unambiguous."""
+    name = _qualified_name(metric)
+    candidates = {key for key in located if _compatible_name(name, key[0])}
+    if len(candidates) == 1:
+        return next(iter(candidates))
+    # An ambiguous legacy row must not overwrite one function's metrics or
+    # fabricate an extra function. Current producers retain source positions.
+    return None if candidates else (name, None)
+
+
+def _group_subjects(metrics: list[MetricResult], *, class_scope: bool) -> list[dict[str, Any]]:
+    """Group one scope by qualified name and source position.
+
+    Different declarations sharing a name remain separate entries. Source
+    positions join bare structural rows to qualified complexity rows without
+    conflating a global function with a same-named method.
     """
-    rows = _select_per_function_rows(metrics)
-    qualified_by_bare = _index_qualified_names(rows)
-
-    functions: dict[str, dict[str, Any]] = {}
+    rows = _select_subject_rows(metrics, class_scope)
+    names = _positioned_names(rows)
+    located = {_located_key(metric, names) for metric in rows if metric.line_number is not None}
+    subjects: dict[tuple[str, int | None], dict[str, Any]] = {}
     for metric in rows:
-        key, display = _resolve_group_key(metric, qualified_by_bare)
-        entry = functions.setdefault(key, {"name": display, "line": None, "metrics": {}})
-        _merge_metric_into_entry(entry, metric)
-
+        key = (
+            _located_key(metric, names)
+            if metric.line_number is not None
+            else _unlocated_key(metric, located)
+        )
+        if key is not None:
+            entry = subjects.setdefault(key, {"name": key[0], "line": key[1], "metrics": {}})
+            entry["metrics"][metric.metric_type.value] = metric.value
     return sorted(
-        functions.values(),
-        key=lambda f: (f["line"] is None, f["line"] or 0, f["name"]),
+        subjects.values(), key=lambda row: (row["line"] is None, row["line"] or 0, row["name"])
     )
+
+
+def _build_violations(
+    report: FileReport, functions: list[dict[str, Any]], classes: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Keep the same scope and canonical name on metrics and their violations."""
+    rows = []
+    for violation in report.violations:
+        row = violation.to_dict()
+        if violation.function_name is None:
+            row["scope"] = "file"
+        else:
+            is_class = violation.metric_type in CLASS_METRICS
+            row["scope"] = "class" if is_class else "function"
+            subjects = classes if is_class else functions
+            match = matching_subject(violation.function_name, violation.line_number, subjects)
+            if match is not None:
+                row["function"] = match["name"]
+        rows.append(row)
+    return rows
+
+
+def matching_subject(
+    name: str, line: int | None, subjects: list[dict[str, Any]]
+) -> dict[str, Any] | None:
+    """Resolve a legacy bare violation name only when the subject is unique."""
+    candidates = [
+        subject
+        for subject in subjects
+        if _compatible_name(name, subject["name"]) or name == "(anonymous)"
+    ]
+    positioned = [
+        subject for subject in candidates if line is not None and subject.get("line") == line
+    ]
+    if positioned:
+        candidates = positioned
+    return candidates[0] if len(candidates) == 1 else None
 
 
 def _build_thresholds(config: AntipastaConfig) -> dict[str, dict[str, Any]]:
@@ -235,8 +287,8 @@ def _build_language_coverage(files: list[dict[str, Any]]) -> dict[str, list[str]
     for entry in files:
         seen = coverage.setdefault(entry["language"], set())
         seen.update(entry["metrics"])
-        for function in entry["functions"]:
-            seen.update(function["metrics"])
+        for subject in [*entry["functions"], *entry["classes"]]:
+            seen.update(subject["metrics"])
     return {language: sorted(metrics) for language, metrics in sorted(coverage.items())}
 
 
