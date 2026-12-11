@@ -14,22 +14,6 @@ from antipasta.core.model.violations import violates_threshold
 Getter = Callable[[dict[str, Any]], float | None]
 
 
-def file_metric(key: str) -> Getter:
-    return lambda entry: num(entry.get("metrics", {}).get(key))
-
-
-def function_max(key: str) -> Getter:
-    def get(entry: dict[str, Any]) -> float | None:
-        values = [
-            v
-            for fn in entry.get("functions", [])
-            if (v := num(fn.get("metrics", {}).get(key))) is not None
-        ]
-        return max(values) if values else None
-
-    return get
-
-
 def function_count(entry: dict[str, Any]) -> float | None:
     return float(len(entry.get("functions", [])))
 

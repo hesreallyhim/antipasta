@@ -83,7 +83,7 @@ def _snapshot() -> dict[str, Any]:
     return build_snapshot(reports, AntipastaConfig.generate_default(), root=Path.cwd())
 
 
-def _render_in_browser(html: str, tmp_path: Path) -> tuple[str, str]:
+def _render_in_browser(html: str, tmp_path: Path) -> tuple[str, list[str]]:
     page = tmp_path / "report.html"
     page.write_text(html, encoding="utf-8")
     from playwright.sync_api import sync_playwright
@@ -93,26 +93,15 @@ def _render_in_browser(html: str, tmp_path: Path) -> tuple[str, str]:
         browser = playwright.chromium.launch(headless=True)
         try:
             tab = browser.new_page(viewport={"width": 1400, "height": 1000})
-            tab.on("pageerror", lambda error: errors.append(f"CONSOLE ERROR {error}"))
+            tab.on("pageerror", lambda error: errors.append(str(error)))
             tab.on(
                 "console",
-                lambda message: (
-                    errors.append(f"CONSOLE ERROR {message.text}")
-                    if message.type == "error"
-                    else None
-                ),
+                lambda message: errors.append(message.text) if message.type == "error" else None,
             )
             tab.goto(page.resolve().as_uri(), wait_until="load")
-            return tab.content(), "\n".join(errors)
+            return tab.content(), errors
         finally:
             browser.close()
-
-
-def _console_errors(stderr: str) -> list[str]:
-    # Chromium logs page console output as CONSOLE(<line>) "..." with a
-    # severity prefix; keychain/GPU chatter from the browser itself is not
-    # page output and carries no CONSOLE marker.
-    return [line for line in stderr.splitlines() if "CONSOLE" in line and "ERROR" in line]
 
 
 def _text_of(dom: str, element_id: str) -> str:
@@ -123,8 +112,8 @@ def _text_of(dom: str, element_id: str) -> str:
 
 
 def test_dashboard_boots_without_console_errors(tmp_path: Path) -> None:
-    dom, stderr = _render_in_browser(render_report(_snapshot()), tmp_path)
-    assert _console_errors(stderr) == []
+    dom, errors = _render_in_browser(render_report(_snapshot()), tmp_path)
+    assert errors == []
     for element_id in _HEADLINE_IDS:
         assert _text_of(dom, element_id), f"#{element_id} rendered empty"
     assert "2 over threshold" in _text_of(dom, "hero-summary")
@@ -133,8 +122,8 @@ def test_dashboard_boots_without_console_errors(tmp_path: Path) -> None:
 def test_legacy_snapshot_without_gates_block_still_renders(tmp_path: Path) -> None:
     snapshot = _snapshot()
     del snapshot["gates"]
-    dom, stderr = _render_in_browser(render_report(json.loads(json.dumps(snapshot))), tmp_path)
-    assert _console_errors(stderr) == []
+    dom, errors = _render_in_browser(render_report(json.loads(json.dumps(snapshot))), tmp_path)
+    assert errors == []
     assert _text_of(dom, "overall-score")
     legend = _text_of(dom, "legend")
     assert "over threshold" in legend or "over gate" in legend
@@ -156,8 +145,8 @@ output.textContent = JSON.stringify(result);
 document.body.append(output);
 </script>"""
     page = render_report(snapshot).replace("</body>", probe + "</body>")
-    dom, stderr = _render_in_browser(page, tmp_path)
-    assert _console_errors(stderr) == []
+    dom, errors = _render_in_browser(page, tmp_path)
+    assert errors == []
     match = re.search(r'<pre id="dashboard-state">(.*?)</pre>', dom, re.DOTALL)
     assert match is not None
     result: dict[str, Any] = json.loads(unescape(match.group(1)))
