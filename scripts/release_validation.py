@@ -153,15 +153,15 @@ def _exercise_install(
 ) -> None:
     verification = (
         "import importlib.metadata, importlib.resources, antipasta, pathlib, sys; "
-        "assert importlib.metadata.version('antipasta') == sys.argv[1]; "
-        "assert antipasta.__version__ == sys.argv[1]; "
+        "assert importlib.metadata.version('antipasta') == sys.argv[1], 'Metadata mismatch'; "
+        "assert antipasta.__version__ == sys.argv[1], 'Wrong imported version'; "
         "assert pathlib.Path(antipasta.__file__).resolve()"
-        ".is_relative_to(pathlib.Path(sys.prefix)); "
+        ".is_relative_to(pathlib.Path(sys.prefix).resolve()), 'Import outside venv'; "
         "package = importlib.resources.files('antipasta'); "
         "assert all(package.joinpath(name).is_file() for name in "
         "['py.typed', 'schemas/metrics-config.schema.json', "
         "'experimental/narrative/wordlist.txt.gz', 'report/assets/template.html', "
-        "'report/assets/report.css', 'report/assets/vendor/d3.v7.min.js'])"
+        "'report/assets/report.css', 'report/assets/vendor/d3.v7.min.js']), 'Missing asset'"
     )
     subprocess.run(
         [str(python), "-c", verification, str(version)], cwd=project, env=environment, check=True

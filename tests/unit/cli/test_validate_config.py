@@ -4,6 +4,7 @@ from pathlib import Path
 import tempfile
 
 from click.testing import CliRunner
+import pytest
 
 from antipasta.cli.config.config_validate import validate
 
@@ -79,14 +80,14 @@ languages:
             assert "❌ Configuration validation failed" in result.output
             assert "Validation errors:" in result.output
 
-    def test_validate_default_file(self) -> None:
+    def test_validate_default_file(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         """Validate discovers the current project layer when no path is supplied."""
         runner = CliRunner()
-        with runner.isolated_filesystem():
-            # Create .antipasta.yaml in the current directory
-            config_file = Path(".antipasta.yaml")
-            config_file.write_text(
-                """
+        monkeypatch.chdir(tmp_path)
+        # Create .antipasta.yaml in the current directory
+        config_file = Path(".antipasta.yaml")
+        config_file.write_text(
+            """
 defaults:
   max_cyclomatic_complexity: 10
 
@@ -100,25 +101,27 @@ languages:
 ignore_patterns: []
 use_gitignore: true
 """
-            )
+        )
 
-            # Run validate without arguments
-            result = runner.invoke(validate)
+        # Run validate without arguments
+        result = runner.invoke(validate)
 
-            assert result.exit_code == 0
-            assert "✅ Configuration layers are valid" in result.output
-            assert ".antipasta.yaml: loaded" in result.output
+        assert result.exit_code == 0
+        assert "✅ Configuration layers are valid" in result.output
+        assert ".antipasta.yaml: loaded" in result.output
 
-    def test_validate_nonexistent_default_file(self) -> None:
+    def test_validate_nonexistent_default_file(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Missing optional configuration files still leave valid built-in defaults."""
         runner = CliRunner()
-        with runner.isolated_filesystem():
-            # Don't create .antipasta.yaml
-            result = runner.invoke(validate)
+        monkeypatch.chdir(tmp_path)
+        # Don't create .antipasta.yaml
+        result = runner.invoke(validate)
 
-            assert result.exit_code == 0
-            assert "Configuration layers are valid" in result.output
-            assert "absent (optional)" in result.output
+        assert result.exit_code == 0
+        assert "Configuration layers are valid" in result.output
+        assert "absent (optional)" in result.output
 
     def test_validate_malformed_yaml(self) -> None:
         """Test validating a malformed YAML file."""

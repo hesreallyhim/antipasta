@@ -68,7 +68,7 @@ class TestAnalytics:
 
 class TestCommand:
     def test_default_coverage_directory_resolves_nested_file(
-        self, monkeypatch: pytest.MonkeyPatch
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         runner = CliRunner()
         seen: list[str] = []
@@ -78,23 +78,25 @@ class TestCommand:
             return CoverageMatrix(lines_by_test={"tests/test_x.py::test_a": {("src/m.py", 1)}})
 
         monkeypatch.setattr("antipasta.cli.test_health.load_matrix", fake_load_matrix)
-        with runner.isolated_filesystem():
-            coverage_dir = Path(".coverage")
-            coverage_dir.mkdir()
-            (coverage_dir / ".coverage").write_text("")
+        monkeypatch.chdir(tmp_path)
+        coverage_dir = Path(".coverage")
+        coverage_dir.mkdir()
+        (coverage_dir / ".coverage").write_text("")
 
-            result = runner.invoke(cli_command)
+        result = runner.invoke(cli_command)
 
         assert result.exit_code == 0
         assert seen == [".coverage/.coverage"]
         assert "Matrix: 1 test contexts" in result.stderr
 
-    def test_directory_without_nested_coverage_file_errors(self) -> None:
+    def test_directory_without_nested_coverage_file_errors(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         runner = CliRunner()
-        with runner.isolated_filesystem():
-            Path(".coverage").mkdir()
+        monkeypatch.chdir(tmp_path)
+        Path(".coverage").mkdir()
 
-            result = runner.invoke(cli_command)
+        result = runner.invoke(cli_command)
 
         assert result.exit_code != 0
         assert ".coverage/.coverage was not found" in result.stderr

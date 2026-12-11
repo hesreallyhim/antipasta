@@ -27,7 +27,17 @@ Development installs, tox, and baseline CI use `constraints/development.txt`. Py
 
 Release validation runs tests and browser checks before building, then checks source/project/wheel/sdist version agreement, the event commit, a clean checkout, and production tag identity. Installed-wheel smoke tests run outside the source checkout and verify imports, CLI, Python/TypeScript JSON, and packaged HTML resources. Both package indexes receive bounded exact-version download retries and a byte comparison with the tested wheel. TestPyPI package downloads do not use a mixed dependency index.
 
-Integrated local verification results are recorded with the completion of this batch.
+Integrated local verification:
+
+- `make test`: 705 passed; only the three explicitly opt-in browser tests skipped.
+- `make check-ci`: all five tox environments passed (lint, Python 3.11, Python 3.12, isolated browser tests, and package validation).
+- `make check-dashboard`: formatting, lint, types, 705 tests and coverage passed; regenerated the dashboard for 102 source files with LOC/complexity selected. Combined statement/branch coverage is 93.86%.
+- Clean Python 3.12 baseline, including browsers: 708 passed.
+- Current compatible dependencies on Python 3.12: 705 passed, three browser tests intentionally skipped, with deprecation warnings treated as errors; formatting, lint and types passed. Seven deprecated Click filesystem helpers were migrated to pytest fixtures.
+- A source archive built both sdist and wheel; wheel contents and release metadata/commit validation passed. The wheel installed and produced CLI, JSON and HTML reports outside the checkout with current runtime dependencies.
+- The isolated browser lane passed; forcing a missing browser correctly failed. Actionlint and commit hooks passed.
+
+The baseline and latest dependency environments use separate executions; do not run different mypy versions concurrently against the same cache directory.
 
 ## Remaining release operations and product limitations
 

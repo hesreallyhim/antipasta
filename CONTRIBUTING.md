@@ -54,7 +54,7 @@ Dashboard browser tests are explicit: `make install-browser` installs the option
 
 Python 3.11 and 3.12 are the currently verified support baseline. The package permits newer Python versions, but they are not yet part of the supported CI matrix. Node.js 24 is used for JavaScript scoring-contract tests; CI requires Node, while local runs skip those tests when it is absent.
 
-Run CI-parity checks through tox, including Python 3.11, Python 3.12, linting, type checking, and package validation:
+Run CI-parity checks through tox, including Python 3.11, Python 3.12, linting, type checking, isolated browser tests, and package validation:
 
 ```sh
 make check-ci
