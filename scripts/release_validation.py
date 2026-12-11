@@ -246,7 +246,7 @@ def main() -> None:
         )
         if args.github_output:
             with args.github_output.open("a") as output:
-                output.write(f"version={version}\ncommit={args.expected_commit}\n")
+                output.write(f"version={version}\n")
         print(f"Validated antipasta {version} at {args.expected_commit}")
     elif args.command == "smoke":
         wheel = one_artifact(args.dist, "*.whl")
