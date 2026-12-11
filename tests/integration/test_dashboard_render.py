@@ -1,23 +1,15 @@
-"""Load the rendered HTML report in a headless Chromium and check it boots.
+"""Opt-in dashboard rendering tests using Playwright’s isolated headless Chromium.
 
-The Python tests can only assert that the assets were inlined. This test
-executes the dashboard JavaScript for real: it fails on any console error and on any
-headline section that rendered empty. It runs when a Chromium binary can be
-found (``ANTIPASTA_CHROME``, a Playwright browser cache, or a system Chrome)
-and is skipped otherwise, so CI without a browser stays green.
+Run with ``make test-browser``. Ordinary tests never discover or launch a browser.
+An explicitly requested browser run fails if its dependency or browser is missing.
 """
 
 from __future__ import annotations
 
-import glob
 from html import unescape
 import json
-import os
 from pathlib import Path
 import re
-import shutil
-import subprocess
-import sys
 from typing import Any
 
 import pytest
@@ -29,14 +21,7 @@ from antipasta.core.store.snapshot import build_snapshot
 from antipasta.core.store.treemap import build_treemap_nodes
 from antipasta.report import render_report
 
-_CHROME_GLOBS = [
-    "~/Library/Caches/ms-playwright/chromium-*/chrome-mac*/Google Chrome for Testing.app"
-    "/Contents/MacOS/Google Chrome for Testing",
-    "~/Library/Caches/ms-playwright/chromium-*/chrome-mac*/Chromium.app/Contents/MacOS/Chromium",
-    "~/.cache/ms-playwright/chromium-*/chrome-linux/chrome",
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-]
-_CHROME_NAMES = ["chromium", "chromium-browser", "google-chrome", "google-chrome-stable"]
+pytestmark = pytest.mark.browser
 
 #: Element ids whose rendered text must be non-empty for a populated snapshot.
 _HEADLINE_IDS = [
@@ -52,25 +37,6 @@ _HEADLINE_IDS = [
     "simplify-table",
     "foot",
 ]
-
-
-def _find_chrome() -> str | None:
-    configured = os.environ.get("ANTIPASTA_CHROME")
-    if configured:
-        return configured if Path(configured).exists() else None
-    for pattern in _CHROME_GLOBS:
-        matches = sorted(glob.glob(os.path.expanduser(pattern)))
-        if matches:
-            return matches[-1]
-    for name in _CHROME_NAMES:
-        found = shutil.which(name)
-        if found:
-            return found
-    return None
-
-
-CHROME = _find_chrome()
-pytestmark = pytest.mark.skipif(CHROME is None, reason="no Chromium binary available")
 
 
 def _metric(path: str, metric: MetricType, value: float, fn: str | None = None) -> MetricResult:
@@ -120,34 +86,26 @@ def _snapshot() -> dict[str, Any]:
 def _render_in_browser(html: str, tmp_path: Path) -> tuple[str, str]:
     page = tmp_path / "report.html"
     page.write_text(html, encoding="utf-8")
-    assert CHROME is not None
-    try:
-        result = _run_chrome(page)
-    except subprocess.TimeoutExpired:
-        pytest.skip("Chromium did not finish; a system dialog may be blocking it")
-    return result.stdout, result.stderr
+    from playwright.sync_api import sync_playwright
 
-
-def _run_chrome(page: Path) -> subprocess.CompletedProcess[str]:
-    assert CHROME is not None
-    return subprocess.run(
-        [
-            CHROME,
-            "--headless=new",
-            "--disable-gpu",
-            "--no-sandbox",
-            "--enable-logging=stderr",
-            "--v=0",
-            "--virtual-time-budget=5000",
-            "--window-size=1400,1000",
-            "--dump-dom",
-            page.resolve().as_uri(),
-        ],
-        capture_output=True,
-        text=True,
-        timeout=60,
-        check=False,
-    )
+    errors: list[str] = []
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True)
+        try:
+            tab = browser.new_page(viewport={"width": 1400, "height": 1000})
+            tab.on("pageerror", lambda error: errors.append(f"CONSOLE ERROR {error}"))
+            tab.on(
+                "console",
+                lambda message: (
+                    errors.append(f"CONSOLE ERROR {message.text}")
+                    if message.type == "error"
+                    else None
+                ),
+            )
+            tab.goto(page.resolve().as_uri(), wait_until="load")
+            return tab.content(), "\n".join(errors)
+        finally:
+            browser.close()
 
 
 def _console_errors(stderr: str) -> list[str]:
@@ -164,7 +122,6 @@ def _text_of(dom: str, element_id: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", fragment)).strip()
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="headless flags are POSIX-tested only")
 def test_dashboard_boots_without_console_errors(tmp_path: Path) -> None:
     dom, stderr = _render_in_browser(render_report(_snapshot()), tmp_path)
     assert _console_errors(stderr) == []
@@ -173,7 +130,6 @@ def test_dashboard_boots_without_console_errors(tmp_path: Path) -> None:
     assert "2 over threshold" in _text_of(dom, "hero-summary")
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="headless flags are POSIX-tested only")
 def test_legacy_snapshot_without_gates_block_still_renders(tmp_path: Path) -> None:
     snapshot = _snapshot()
     del snapshot["gates"]
@@ -208,7 +164,6 @@ document.body.append(output);
     return result
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="headless flags are POSIX-tested only")
 def test_retired_mi_cannot_change_dashboard_scores_or_loc_complexity_views(tmp_path: Path) -> None:
     snapshot = _snapshot()
     current = _dashboard_state(snapshot, tmp_path)

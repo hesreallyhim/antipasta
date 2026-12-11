@@ -10,9 +10,10 @@ MYPY := $(VENV_DIR)/bin/mypy
 PYTEST := $(VENV_DIR)/bin/pytest
 REPORT_PATH ?= src/antipasta
 REPORT_OUTPUT ?= antipasta-report.html
+DEV_CONSTRAINTS ?= constraints/development.txt
 REPORT_ARGS ?=
 
-.PHONY: install-hooks help venv install install-dev install-prod format lint type-check test test-fast test-fast-clean test-cov check check-ci check-all check-dashboard clean clean-venv clean-cov clean-tox build build-check release-dry-run report report-html report-json report-by-module self-check metrics
+.PHONY: install-browser test-browser install-hooks help venv install install-dev install-prod format lint type-check test test-fast test-fast-clean test-cov check check-ci check-all check-dashboard clean clean-venv clean-cov clean-tox build build-check release-dry-run report report-html report-json report-by-module self-check metrics
 
 help:  ## Show this help message
 	@echo "Usage: make [target]"
@@ -33,21 +34,21 @@ install: venv  ## Install the package in development mode
 	$(PIP) install -e .
 
 install-dev: venv  ## Install the package in development mode with all dev dependencies
-	$(PIP) install -e ".[dev]"
+	$(PIP) install -c "$(DEV_CONSTRAINTS)" -e ".[dev]"
 
 install-prod: venv  ## Install the package in production mode
 	$(PIP) install .
 
 format: install-dev  ## Format code with ruff
-	$(RUFF) format src/antipasta tests
-	$(RUFF) check --fix src/antipasta tests
+	$(RUFF) format src/antipasta tests scripts
+	$(RUFF) check --fix src/antipasta tests scripts
 
 lint: install-dev  ## Run formatting and linting checks with ruff
-	$(RUFF) format --check src/antipasta tests
-	$(RUFF) check --no-fix src/antipasta tests
+	$(RUFF) format --check src/antipasta tests scripts
+	$(RUFF) check --no-fix src/antipasta tests scripts
 
 type-check: install-dev  ## Run type checking with mypy
-	$(MYPY) src/antipasta tests
+	$(MYPY) src/antipasta tests scripts
 
 test: install-dev  ## Run tests with pytest
 	$(PYTEST) --no-cov
@@ -80,9 +81,9 @@ check-ci: install-dev  ## Run CI parity checks in isolated tox environments
 # One recipe keeps these steps ordered even under make -j. Development tools
 # are installed once with install-dev, not on each local hook invocation.
 check-dashboard:  ## Check code and coverage, then refresh the HTML dashboard (requires install-dev)
-	$(RUFF) format --check src/antipasta tests
-	$(RUFF) check --no-fix src/antipasta tests
-	$(MYPY) src/antipasta tests
+	$(RUFF) format --check src/antipasta tests scripts
+	$(RUFF) check --no-fix src/antipasta tests scripts
+	$(MYPY) src/antipasta tests scripts
 	$(run_coverage)
 	$(ANTIPASTA) "$(REPORT_PATH)" --html -o "$(REPORT_OUTPUT)" $(REPORT_ARGS)
 	@echo "Dashboard updated: $(REPORT_OUTPUT)"
@@ -141,3 +142,10 @@ build-check: build  ## Build and validate distribution packages
 release-dry-run: build-check  ## Build and show distribution packages without uploading
 	@echo "Files that will be uploaded:"
 	@ls -la dist/
+
+install-browser:  ## Install the optional isolated headless browser for dashboard tests
+	$(PIP) install -c "$(DEV_CONSTRAINTS)" -e ".[dev,browser]"
+	$(PYTHON) -m playwright install --only-shell chromium
+
+test-browser:  ## Run browser integration tests (run install-browser once first)
+	$(PYTEST) --run-browser -m browser --no-cov
