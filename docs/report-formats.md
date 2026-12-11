@@ -26,7 +26,7 @@ Both snapshots are evaluated with the current run's thresholds, so a threshold c
 - `thresholds`: the global default thresholds, kept for readers of older snapshots.
 - `gates`: the resolved gates in force for the run, per language and for project scope. This is what the table and the HTML report use to color and count violations.
 - `language_coverage`: for each analyzed language, the sorted list of metric types actually observed in its rows. The HTML report uses it to render a metric a language's runners never produce as neutral rather than as passing.
-- `files`: one entry per file with `path` (POSIX, relative to root), `language`, `error`, file-level `metrics`, `violations`, and `functions` (per-function rows merged across runners, which name functions differently).
+- `files`: one entry per file with `path` (POSIX, relative to root), `language`, `error`, file-level `metrics`, `violations`, `functions`, and `classes`. Both scoped lists use `{name, line, metrics}` rows. Function rows merge across producers using qualified names and source positions; a global function and same-named method remain separate. Class metrics never contribute to the function count. Violations carry an explicit `scope` and use the same qualified subject name where it can be resolved. Older snapshots may omit `classes` and violation scopes.
 - `project`: project- and directory-scoped reports from the derivation stage.
 - `treemap`: the node table for the HTML treemap (below).
 - `import_graph`: `modules` and `edges` for the dependency view; empty when no import facts were produced.
@@ -48,3 +48,5 @@ The treemap node table is built in Python rather than in the browser because the
 - compatible with historical data: old snapshots containing the retired maintainability index remain readable. New analyses omit it; its disappearance does not count as an improvement or a resolved violation. Comparing two historical MI values retains their original direction, but the current dashboard omits MI from its views and scoring.
 
 The per-function score that ranks regressions is the maximum of cyclomatic and cognitive complexity, the same ranking `--top` uses.
+
+Functions with unique qualified names are matched across line shifts. Repeated names, such as two test callbacks with the same title, require matching source positions; if those declarations move, the comparison reports additions/removals rather than guessing which callback changed. Legacy bare violation names are assigned only when their source position or sole matching subject resolves ownership.

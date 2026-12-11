@@ -1,6 +1,6 @@
 """Content-addressed metric cache.
 
-Entries are keyed by analyzer fingerprint, language, and file bytes and store
+Entries are keyed by analyzer fingerprint, language, extraction context, and file bytes and store
 path-independent rows. See docs/caching.md for the correctness properties, locations,
 and switches.
 """
@@ -17,12 +17,13 @@ import shutil
 import sys
 
 from antipasta.__version__ import __version__
+from antipasta.core.model.detector import is_test_path
 from antipasta.core.model.metrics import FactRow, MetricResult, MetricType
 
 # Entry format version, folded into the fingerprint: bumping it makes every
 # older entry a miss. See docs/caching.md.
-# Version 3 retires MI collection; old rows must not reappear through the cache.
-_ENTRY_VERSION = 3
+# Version 5 includes path context and normalized declaration identities.
+_ENTRY_VERSION = 5
 _ANALYZER_PACKAGES = (
     "radon",
     "complexipy",
@@ -76,12 +77,19 @@ class MetricsCache:
         no_cache_env = os.environ.get("ANTIPASTA_NO_CACHE", "").strip()
         self.enabled = enabled and no_cache_env not in ("1", "true", "yes")
 
-    def key_for(self, content: bytes, language: str) -> str:
-        """Cache key for one file's content in one language."""
+    def key_for(self, content: bytes, language: str, file_path: Path) -> str:
+        """Cache identity includes the parser suffix and test-path classification.
+
+        Renames remain reusable when these extraction inputs are unchanged.
+        The suffix also distinguishes TSX from TypeScript and lizard's modes.
+        """
         hasher = hashlib.sha256()
         hasher.update(_fingerprint().encode())
         hasher.update(b"\x00")
         hasher.update(language.encode())
+        hasher.update(b"\x00")
+        context = (file_path.suffix.lower(), is_test_path(file_path.as_posix()))
+        hasher.update(json.dumps(context).encode())
         hasher.update(b"\x00")
         hasher.update(content)
         return hasher.hexdigest()

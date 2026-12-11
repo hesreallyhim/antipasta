@@ -308,7 +308,7 @@ function fileStrip(key, T, label, hi) {
   files.forEach((f, index) => {
     const v = f.metrics[key];
     if (v == null) return;
-    units.push({ v, index, p: T ? pressure(v, T, metricDirection(key, f.language)) : null, title: `${f.path} · ${fmt(v)}` });
+    units.push({ v, index, p: gateFor(key, f.language) ? gatePressure(v, gateFor(key, f.language)) : T != null ? pressure(v, T, metricDirection(key, f.language)) : null, title: `${f.path} · ${fmt(v)}` });
   });
   return stripSpec(units, T, label, hi);
 }
@@ -319,7 +319,7 @@ function fnStrip(key, label) {
     for (const fn of f.functions || []) {
       const v = fn.metrics[key];
       if (v == null) continue;
-      units.push({ v, index, p: g ? pressure(v, g.threshold, g.direction) : null, title: `${fn.name} — ${baseName(f.path)}:${fn.line} · ${fmt(v)}` });
+      units.push({ v, index, p: g ? gatePressure(v, g) : null, title: `${fn.name} — ${baseName(f.path)}:${fn.line} · ${fmt(v)}` });
     }
   });
   return stripSpec(units, sharedGate(key).gate?.threshold ?? null, label);

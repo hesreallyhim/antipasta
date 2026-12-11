@@ -7,6 +7,7 @@ maintainability index.
 
 from __future__ import annotations
 
+import ast
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -176,19 +177,26 @@ class RadonRunner(BaseRunner):
 
     def _get_halstead_metrics(self, file_path: Path, content: str) -> list[MetricResult]:
         """Get Halstead metrics (file-level totals plus per-function rows)."""
-        from radon.metrics import h_visit
+        from radon.metrics import h_visit_ast
 
         try:
-            report = h_visit(content)
+            tree = ast.parse(content)
+            report = h_visit_ast(tree)
         except Exception:
             return []
 
         # File-level totals: unchanged, these are what thresholds check.
         metrics = self._build_halstead_results(file_path, report.total)
         # Per-function rows: informational (feed `antipasta report`).
-        for name, function_report in report.functions:
+        locations = _HalsteadLocations()
+        locations.visit(tree)
+        for (_, function_report), (name, line) in zip(
+            report.functions, locations.functions, strict=True
+        ):
             metrics.extend(
-                self._build_halstead_results(file_path, function_report, function_name=name)
+                self._build_halstead_results(
+                    file_path, function_report, function_name=name, line_number=line
+                )
             )
 
         return metrics
@@ -198,6 +206,7 @@ class RadonRunner(BaseRunner):
         file_path: Path,
         hal_report: Any,
         function_name: str | None = None,
+        line_number: int | None = None,
     ) -> list[MetricResult]:
         """Build the five Halstead metric results from one HalsteadReport."""
         return [
@@ -206,6 +215,7 @@ class RadonRunner(BaseRunner):
                 metric_type=metric_type,
                 value=float(getattr(hal_report, attribute, 0)),
                 function_name=function_name,
+                line_number=line_number,
                 details={"type": "function"} if function_name is not None else None,
             )
             for metric_type, attribute in _HALSTEAD_FIELDS
@@ -228,3 +238,27 @@ class RadonRunner(BaseRunner):
             )
             for metric_type, attribute in _RAW_FIELDS
         ]
+
+
+class _HalsteadLocations(ast.NodeVisitor):
+    """Locate the functions visited by Radon, retaining their class namespace.
+
+    Radon's Halstead visitor visits class bodies but does not emit separate
+    nested-function reports. Match that traversal, retaining source positions
+    instead of guessing which same-named function owns an unlocated result.
+    """
+
+    def __init__(self) -> None:
+        self.classes: list[str] = []
+        self.functions: list[tuple[str, int]] = []
+
+    def visit_ClassDef(self, node: ast.ClassDef) -> None:
+        self.classes.append(node.name)
+        self.generic_visit(node)
+        self.classes.pop()
+
+    def visit_FunctionDef(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
+        self.functions.append(("::".join([*self.classes, node.name]), node.lineno))
+
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+        self.visit_FunctionDef(node)

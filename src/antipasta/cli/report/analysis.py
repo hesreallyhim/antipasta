@@ -9,10 +9,8 @@ from typing import Any
 import click
 
 from antipasta.core.model.config import AntipastaConfig
-from antipasta.core.model.detector import LanguageDetector
+from antipasta.core.model.detector import SOURCE_EXTENSIONS, LanguageDetector
 from antipasta.engine import MetricAggregator
-
-SOURCE_GLOBS = ("**/*.py", "**/*.js", "**/*.mjs", "**/*.cjs", "**/*.ts", "**/*.jsx", "**/*.tsx")
 
 
 def analysis_root(paths: tuple[Path, ...]) -> Path:
@@ -45,9 +43,10 @@ def collect_files(paths: tuple[Path, ...], config: AntipastaConfig, root: Path) 
 def _directory_files(directory: Path, detector: LanguageDetector) -> list[Path]:
     return [
         path
-        for pattern in SOURCE_GLOBS
-        for path in directory.glob(pattern)
-        if not detector.should_ignore(path)
+        for path in directory.rglob("*")
+        if path.is_file()
+        and path.suffix.lower() in SOURCE_EXTENSIONS
+        and not detector.should_ignore(path)
     ]
 
 

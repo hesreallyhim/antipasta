@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from sys import float_info
 from typing import Any
 
+from antipasta.core.model.config import ComparisonOperator
+from antipasta.core.model.gates import INFORMATIONAL_FUNCTION_METRICS
 from antipasta.core.model.taxonomy import METRIC_CATEGORIES, metric_in_focus
+from antipasta.core.model.violations import violates_threshold
 
 Getter = Callable[[dict[str, Any]], float | None]
 
@@ -30,6 +34,24 @@ def function_count(entry: dict[str, Any]) -> float | None:
     return float(len(entry.get("functions", [])))
 
 
+def measurement_max(key: str) -> Getter:
+    """Largest measured value across the scopes represented by a table row."""
+
+    def get(entry: dict[str, Any]) -> float | None:
+        metrics = entry.get("metrics", {})
+        if isinstance(metrics, list):
+            return project_metric(key)(entry)
+        if key in INFORMATIONAL_FUNCTION_METRICS:
+            return num(metrics.get(key))
+        values = [num(metrics.get(key))]
+        for row in [*entry.get("functions", []), *entry.get("classes", [])]:
+            values.append(num(row.get("metrics", {}).get(key)))
+        present = [v for v in values if v is not None]
+        return max(present) if present else None
+
+    return get
+
+
 def project_metric(key: str) -> Getter:
     def get(entry: dict[str, Any]) -> float | None:
         for metric in entry.get("metrics", []):
@@ -46,19 +68,33 @@ def num(value: Any) -> float | None:
 
 # thresholds
 
-#: Function-scope metrics that thresholds apply to (Halstead rows are file-scope only).
-_FUNCTION_GATED = ("cyclomatic_complexity", "cognitive_complexity")
-
 
 def is_over(gate: dict[str, Any] | None, value: float | None) -> bool:
     if gate is None or value is None:
         return False
+    return violates_threshold(
+        value, float(gate["threshold"]), ComparisonOperator(gate["comparison"])
+    )
+
+
+def gate_pressure(value: float, gate: dict[str, Any]) -> float:
+    """Finite severity: exactly violated constraints exceed one, including strict/zero gates."""
     threshold, comparison = float(gate["threshold"]), gate["comparison"]
-    if comparison in ("<=", "<"):
-        return value > threshold if comparison == "<=" else value >= threshold
-    if comparison in (">=", ">"):
-        return value < threshold if comparison == ">=" else value <= threshold
-    return False
+    if comparison == "!=":
+        return 1.5 if is_over(gate, value) else 0.0
+    if threshold == 0:
+        return 1 + max(abs(value), 0.01) if is_over(gate, value) else 0.0
+    raw = min(_directional_pressure(value, threshold, comparison), float_info.max)
+    return max(1.01, raw) if is_over(gate, value) else max(0.0, min(1.0, raw))
+
+
+def _directional_pressure(value: float, threshold: float, comparison: str) -> float:
+    scale = max(abs(threshold), 1.0)
+    if comparison == "==":
+        return 1.0 + abs(value - threshold) / scale if value != threshold else 0.0
+    if comparison in (">", ">="):
+        return threshold / value if threshold > 0 and value > 0 else 1 + (threshold - value) / scale
+    return value / threshold if threshold > 0 else 1 + (value - threshold) / scale
 
 
 def gated_measurements(
@@ -66,17 +102,25 @@ def gated_measurements(
 ) -> list[tuple[str, float, dict[str, Any], str]]:
     """Every (metric, value, gate, function name) in a file that has a gate."""
     gates = language_gates.get(str(entry.get("language", "")), {})
-    found = []
-    for metric, raw in entry.get("metrics", {}).items():
-        value = num(raw)
-        if metric in METRIC_CATEGORIES and metric in gates and value is not None:
-            found.append((metric, value, gates[metric], ""))
-    for fn in entry.get("functions", []):
-        for metric in _FUNCTION_GATED:
-            value = num(fn.get("metrics", {}).get(metric))
-            if metric in gates and value is not None:
-                found.append((metric, value, gates[metric], str(fn.get("name", ""))))
+    found = _gated_values(entry.get("metrics", {}), gates, "")
+    for fn in [*entry.get("functions", []), *entry.get("classes", [])]:
+        metrics = {
+            k: v
+            for k, v in fn.get("metrics", {}).items()
+            if k not in INFORMATIONAL_FUNCTION_METRICS
+        }
+        found.extend(_gated_values(metrics, gates, str(fn.get("name", ""))))
     return found
+
+
+def _gated_values(
+    metrics: dict[str, Any], gates: dict[str, Any], subject: str
+) -> list[tuple[str, float, dict[str, Any], str]]:
+    return [
+        (metric, value, gates[metric], subject)
+        for metric, raw in metrics.items()
+        if metric in METRIC_CATEGORIES and metric in gates and (value := num(raw)) is not None
+    ]
 
 
 def file_over_count(

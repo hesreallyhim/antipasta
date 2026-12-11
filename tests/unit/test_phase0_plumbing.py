@@ -33,7 +33,7 @@ class TestFactRow:
 
     def test_cache_roundtrip_carries_facts(self, tmp_path: Path) -> None:
         cache = MetricsCache(cache_dir=tmp_path / "store")
-        key = cache.key_for(b"content", "python")
+        key = cache.key_for(b"content", "python", Path("a.py"))
         facts = [FactRow(kind="imports", payload={"module": "pkg.mod", "level": 0})]
         cache.put(key, [], facts, [])
 

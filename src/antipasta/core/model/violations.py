@@ -170,6 +170,11 @@ _VIOLATION_CHECKS: dict[ComparisonOperator, Callable[[float, float], bool]] = {
 }
 
 
+def violates_threshold(value: float, threshold: float, comparison: ComparisonOperator) -> bool:
+    """Evaluate the configured constraint identically in analysis and reporting."""
+    return _VIOLATION_CHECKS[comparison](value, threshold)
+
+
 def check_metric_violation(metric: MetricResult, config: MetricConfig) -> Violation | None:
     """Check if a metric violates its configured threshold.
 
@@ -184,11 +189,7 @@ def check_metric_violation(metric: MetricResult, config: MetricConfig) -> Violat
         return None
 
     # Use dictionary dispatch to avoid if-elif ladder
-    check_fn = _VIOLATION_CHECKS.get(config.comparison)
-    if not check_fn:
-        return None
-
-    violated = check_fn(metric.value, config.threshold)
+    violated = violates_threshold(metric.value, config.threshold, config.comparison)
 
     if not violated:
         return None

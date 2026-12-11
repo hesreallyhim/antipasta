@@ -6,8 +6,8 @@ provides function line numbers.
 
 from __future__ import annotations
 
+import ast
 from pathlib import Path
-from typing import Any
 
 from antipasta.core.model.detector import Language
 from antipasta.core.model.metrics import FileMetrics, MetricResult, MetricType
@@ -60,16 +60,12 @@ class ComplexipyRunner(BaseRunner):
         Returns:
             List of cognitive complexity metrics
         """
-        from complexipy import code_complexity, file_complexity
+        from complexipy import code_complexity
 
-        # CodeComplexity and FileComplexity are distinct types sharing the
-        # `.functions` shape.
-        result: Any
         try:
-            if content is not None:
-                result = code_complexity(content)
-            else:
-                result = file_complexity(str(file_path.resolve()))
+            source = content if content is not None else file_path.read_text(encoding="utf-8")
+            declaration_lines = _declaration_lines(ast.parse(source))
+            result = code_complexity(source)
         except Exception:
             # Unparseable source: match the subprocess era (no metrics).
             return []
@@ -83,7 +79,7 @@ class ComplexipyRunner(BaseRunner):
                 file_path=file_path,
                 metric_type=MetricType.COGNITIVE_COMPLEXITY,
                 value=float(function.complexity),
-                line_number=function.line_start,
+                line_number=declaration_lines.get(function.line_start, function.line_start),
                 function_name=function.name,
             )
             for function in result.functions
@@ -106,3 +102,19 @@ class ComplexipyRunner(BaseRunner):
             )
 
         return metrics
+
+
+def _declaration_lines(module: ast.AST) -> dict[int, int]:
+    """Map decorator spans to the declaration line used by other producers.
+
+    Complexipy starts a decorated function at its first decorator. Radon and
+    structural extraction use the ``def``/``async def`` line. Match the exact
+    AST declaration span, including multiline decorators, without changing
+    qualified names or guessing ownership from nearby function names.
+    """
+    lines: dict[int, int] = {}
+    for node in ast.walk(module):
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            start = min([node.lineno, *(decorator.lineno for decorator in node.decorator_list)])
+            lines.update(dict.fromkeys(range(start, node.lineno + 1), node.lineno))
+    return lines

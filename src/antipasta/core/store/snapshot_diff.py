@@ -7,8 +7,11 @@ docs/report-formats.md for the constraints.
 
 from __future__ import annotations
 
+from collections import Counter
 from typing import Any
 
+from antipasta.core.model.metrics import CLASS_METRICS
+from antipasta.core.store.snapshot import matching_subject
 from antipasta.core.store.snapshot_diff_types import (
     DEFAULT_EPSILON,
     FileDelta,
@@ -110,14 +113,49 @@ def _diff_metrics(
     return [d for d in deltas if abs(d.delta) > epsilon]
 
 
-def _index_functions(entry: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    """Index a file entry's functions by name, skipping malformed rows."""
-    functions = entry.get("functions") or []
-    return {
-        fn["name"]: fn
-        for fn in functions
-        if isinstance(fn, dict) and isinstance(fn.get("name"), str)
+FunctionKey = tuple[str, int | None]
+
+
+def _function_rows(entry: dict[str, Any]) -> list[dict[str, Any]]:
+    """Ignore malformed rows and legacy class rows stored as functions."""
+    rows = []
+    for fn in entry.get("functions") or []:
+        if not isinstance(fn, dict) or not isinstance(fn.get("name"), str):
+            continue
+        metrics = fn.get("metrics") or {}
+        if metrics and set(metrics).issubset(CLASS_METRICS):
+            continue
+        rows.append(fn)
+    return rows
+
+
+def _paired_functions(
+    old_entry: dict[str, Any], new_entry: dict[str, Any]
+) -> tuple[dict[FunctionKey, dict[str, Any]], dict[FunctionKey, dict[str, Any]]]:
+    """Match unique names across moves; require positions for repeated names.
+
+    A repeated callback name is not a stable identity by itself. If those
+    declarations move, report churn rather than guessing their correspondence.
+    """
+    old_rows, new_rows = _function_rows(old_entry), _function_rows(new_entry)
+    duplicates = {
+        name
+        for rows in (old_rows, new_rows)
+        for name, count in Counter(fn["name"] for fn in rows).items()
+        if count > 1
     }
+    return _index_functions(old_rows, duplicates), _index_functions(new_rows, duplicates)
+
+
+def _index_functions(
+    rows: list[dict[str, Any]], duplicates: set[str]
+) -> dict[FunctionKey, dict[str, Any]]:
+    return {(fn["name"], fn.get("line") if fn["name"] in duplicates else None): fn for fn in rows}
+
+
+def _function_label(key: FunctionKey) -> str:
+    name, line = key
+    return name if line is None else f"{name} [line {line}]"
 
 
 def _complexity_score(fn: dict[str, Any]) -> float | None:
@@ -127,23 +165,33 @@ def _complexity_score(fn: dict[str, Any]) -> float | None:
     return max(values) if values else None
 
 
-def _bare_name(name: str) -> str:
-    """Strip any ``Class::`` qualification from a function name."""
-    return name.rsplit("::", 1)[-1]
-
-
 def _is_current_violation(violation: Any) -> bool:
     """Retirement of MI must not appear as a resolved code-quality issue."""
     return isinstance(violation, dict) and violation.get("type") != "maintainability_index"
 
 
-def _violating_functions(entry: dict[str, Any]) -> set[str]:
-    """Bare names of functions with at least one violation in this file entry."""
-    return {
-        _bare_name(violation["function"])
-        for violation in entry.get("violations") or []
-        if _is_current_violation(violation) and isinstance(violation.get("function"), str)
-    }
+def _violating_functions(
+    entry: dict[str, Any], functions: dict[FunctionKey, dict[str, Any]]
+) -> set[FunctionKey]:
+    """Identify exact function owners, including historical bare-name rows."""
+    keys = set()
+    for violation in entry.get("violations") or []:
+        if not _is_current_violation(violation) or violation.get("type") in CLASS_METRICS:
+            continue
+        match = _violation_function(violation, functions)
+        if match is not None:
+            keys.add(match)
+    return keys
+
+
+def _violation_function(
+    violation: dict[str, Any], functions: dict[FunctionKey, dict[str, Any]]
+) -> FunctionKey | None:
+    name = violation.get("function")
+    if not isinstance(name, str) or violation.get("type") in CLASS_METRICS:
+        return None
+    match = matching_subject(name, violation.get("line_number"), list(functions.values()))
+    return next((key for key, fn in functions.items() if fn is match), None)
 
 
 def _diff_file(
@@ -158,18 +206,21 @@ def _diff_file(
     per-function deltas for functions present on both sides.
     """
     metric_deltas = _diff_metrics(old_entry, new_entry, epsilon)
-    old_functions = _index_functions(old_entry)
-    new_functions = _index_functions(new_entry)
-    functions_added = sorted(new_functions.keys() - old_functions.keys())
-    functions_removed = sorted(old_functions.keys() - new_functions.keys())
+    old_functions, new_functions = _paired_functions(old_entry, new_entry)
+    functions_added = sorted(
+        _function_label(key) for key in new_functions.keys() - old_functions.keys()
+    )
+    functions_removed = sorted(
+        _function_label(key) for key in old_functions.keys() - new_functions.keys()
+    )
 
-    old_violating = _violating_functions(old_entry)
-    new_violating = _violating_functions(new_entry)
+    old_violating = _violating_functions(old_entry, old_functions)
+    new_violating = _violating_functions(new_entry, new_functions)
     function_deltas = []
-    for name in sorted(old_functions.keys() & new_functions.keys()):
-        newly_violating = _bare_name(name) in new_violating - old_violating
+    for key in sorted(old_functions.keys() & new_functions.keys(), key=_function_label):
+        newly_violating = key in new_violating - old_violating
         fn_delta = _diff_function(
-            path, old_functions[name], new_functions[name], newly_violating, epsilon
+            path, old_functions[key], new_functions[key], newly_violating, epsilon
         )
         if fn_delta is not None:
             function_deltas.append(fn_delta)
@@ -218,7 +269,9 @@ def _diff_function(
     )
 
 
-def _violation_records(files: dict[str, dict[str, Any]]) -> dict[tuple[str, str, str], str]:
+def _violation_records(
+    files: dict[str, dict[str, Any]], other_files: dict[str, dict[str, Any]]
+) -> dict[tuple[str, str, str], str]:
     """Index violations by ``(path, metric, function)``, mapping to messages.
 
     Line numbers are deliberately not part of the identity: code above a
@@ -226,10 +279,17 @@ def _violation_records(files: dict[str, dict[str, Any]]) -> dict[tuple[str, str,
     """
     records: dict[tuple[str, str, str], str] = {}
     for path, entry in files.items():
+        functions, _ = _paired_functions(entry, other_files.get(path, {}))
         for violation in entry.get("violations") or []:
             if not _is_current_violation(violation):
                 continue
-            key = (path, str(violation.get("type")), str(violation.get("function")))
+            function = _violation_function(violation, functions)
+            name = (
+                _function_label(function)
+                if function is not None
+                else str(violation.get("function"))
+            )
+            key = (path, str(violation.get("type")), name)
             records[key] = str(violation.get("message"))
     return records
 
@@ -238,8 +298,8 @@ def _diff_violations(
     old_files: dict[str, dict[str, Any]], new_files: dict[str, dict[str, Any]]
 ) -> ViolationChanges:
     """Violations added and removed, including those in added/removed files."""
-    old_records = _violation_records(old_files)
-    new_records = _violation_records(new_files)
+    old_records = _violation_records(old_files, new_files)
+    new_records = _violation_records(new_files, old_files)
     return ViolationChanges(
         added=_to_records(new_records.keys() - old_records.keys(), new_records),
         removed=_to_records(old_records.keys() - new_records.keys(), old_records),

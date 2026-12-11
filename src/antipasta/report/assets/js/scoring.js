@@ -5,10 +5,36 @@
 // Snapshot "gates" carries the per-language gates in force; older snapshots
 // only have the global "thresholds" defaults. All lookups go through gateFor().
 const legacyThresholds = DATA.thresholds || {};
+const GATE_VIOLATED = {
+  "<=": (v, t) => v > t, "<": (v, t) => v >= t,
+  ">=": (v, t) => v < t, ">": (v, t) => v <= t,
+  "==": (v, t) => v !== t, "!=": (v, t) => v === t,
+};
 function gateFromComparison(entry) {
+  if (!entry || !GATE_VIOLATED[entry.comparison] || !Number.isFinite(entry.threshold)) return null;
   const c = entry.comparison;
-  const direction = c === "<=" || c === "<" ? "max" : c === ">=" || c === ">" ? "min" : null;
-  return direction && entry.threshold > 0 ? { threshold: entry.threshold, direction } : null;
+  const direction = c.startsWith("<") ? "max" : c.startsWith(">") ? "min" : "exact";
+  return { threshold: entry.threshold, comparison: c, direction };
+}
+function gateViolated(value, gate) {
+  return Number.isFinite(value) && Boolean(gate) && GATE_VIOLATED[gate.comparison](value, gate.threshold);
+}
+// A violated constraint always has pressure > 1, including strict boundaries.
+// Zero/negative bounds use a unit-normalized distance; equality uses distance
+// from the required value and inequality has no meaningful proximity scale.
+function gatePressure(value, gate) {
+  if (!Number.isFinite(value) || !gate) return null;
+  const T = gate.threshold, c = gate.comparison;
+  if (c === "!=") return gateViolated(value, gate) ? 1.5 : 0;
+  if (T === 0) return gateViolated(value, gate) ? 1 + Math.max(Math.abs(value), 0.01) : 0;
+  const raw = directionalPressure(value, gate);
+  return gateViolated(value, gate) ? Math.max(1.01, Math.min(raw, Number.MAX_VALUE)) : clamp(raw, 0, 1);
+}
+function directionalPressure(value, gate) {
+  const T = gate.threshold, scale = Math.max(Math.abs(T), 1);
+  if (gate.comparison === "==") return value === T ? 0 : 1 + Math.abs(value - T) / scale;
+  if (gate.direction === "min") return T > 0 && value > 0 ? T / value : 1 + (T - value) / scale;
+  return T > 0 ? value / T : 1 + (value - T) / scale;
 }
 function normalizeGates(raw) {
   if (!raw || !raw.languages) return null;
@@ -27,11 +53,11 @@ function gateFor(metricKey, language) {
   if (metricKey === RETIRED_METRIC) return null;
   if (GATES) { const byLang = GATES[language]; return (byLang && byLang[metricKey]) || null; }
   const th = legacyThresholds[metricKey];
-  return th && th.threshold > 0 ? th : null;
+  return th ? gateFromComparison({ ...th, comparison: th.comparison || (th.direction === "min" ? ">=" : "<=") }) : null;
 }
 
 // ===== health tunables ===================================================
-const HEALTH_WEIGHTS = { complexity: .34, solid: .24, maintainability: .18, loc: .12, experimental: .12 };
+const HEALTH_WEIGHTS = { complexity: .34, solid: .24, maintainability: .18, loc: .12, experimental: .12, test: .12, vcs: .12 };
 const SEV_W = { viol: 0.55, prox: 0.30, excess: 0.15 };
 const PROX_LO = 0.70, PROX_HI = 1.00;
 const SOFT = {
@@ -99,7 +125,7 @@ function sharedGate(metricKey) {
   const seen = new Map();
   for (const lang of Object.keys(coverage)) {
     const g = gateFor(metricKey, lang);
-    if (g) seen.set(`${g.direction}:${g.threshold}`, g);
+    if (g) seen.set(`${g.comparison}:${g.threshold}`, g);
   }
   return { gate: seen.size === 1 ? [...seen.values()][0] : null, mixed: seen.size > 1 };
 }
@@ -123,10 +149,7 @@ function relScale(metricKey, quantile = 0.9) {
 // scale (90th percentile, or the 10th for higher-is-better metrics).
 function badness(metricKey, value, language) {
   const g = gateFor(metricKey, language);
-  if (g) {
-    if (g.direction === "min") return value <= 0 ? 1.5 : g.threshold / value;
-    return value / g.threshold;
-  }
+  if (g) return gatePressure(value, g);
   if (HIGHER_IS_BETTER.has(metricKey)) {
     const floor = relScale(metricKey, 0.1);
     return value <= 0 ? 1.5 : floor > 0 ? Math.min(1.5, floor / value) : 0;
@@ -138,7 +161,7 @@ function isOverThreshold(metricKey, value, language) {
   if (value === undefined || value === null) return false;
   const g = gateFor(metricKey, language);
   if (!g) return false;
-  return g.direction === "min" ? value < g.threshold : value > g.threshold;
+  return gateViolated(value, g);
 }
 // Largest badness over a file's metrics; keep(key, "file" | "fn") picks which
 // file and function metrics count. null when none qualified.
@@ -149,15 +172,16 @@ function maxBadness(fileEntry, keep) {
     seen = true; mx = Math.max(mx, badness(k, v, fileEntry.language));
   };
   Object.entries(fileEntry.metrics).forEach(consider("file"));
-  for (const fn of fileEntry.functions || []) Object.entries(fn.metrics).forEach(consider("fn"));
+  for (const fn of [...(fileEntry.functions || []), ...(fileEntry.classes || [])]) Object.entries(fn.metrics).forEach(consider("fn"));
   return seen ? mx : null;
 }
 const CANONICAL_SET = new Set(CANONICAL_METRICS);
 const FN_PRESSURE_METRICS = new Set(["cyclomatic_complexity", "cognitive_complexity"]);
 // Composite per-file pressure across canonical file + function metrics of the shown categories.
 function filePressure(fileEntry) {
-  return maxBadness(fileEntry, (k, scope) =>
-    isShown(categoryOf(k)) && (scope === "file" ? CANONICAL_SET : FN_PRESSURE_METRICS).has(k));
+  return maxBadness(fileEntry, (k, scope) => isShown(categoryOf(k)) &&
+    (gateFor(k, fileEntry.language) ? (scope === "file" || !INFORMATIONAL_FUNCTION_METRICS.has(k))
+      : (scope === "file" ? CANONICAL_SET : FN_PRESSURE_METRICS).has(k)));
 }
 // The same, restricted to one category (the treemap when focused on that bucket).
 function filePressureForCat(fileEntry, catId) {
@@ -197,7 +221,7 @@ function fileComplexityUnits(f) {
   for (const k of HALSTEAD_FILE_METRICS) {
     const g = gateFor(k, f.language);
     if (f.metrics[k] == null || !g) continue;
-    P.push(pressure(f.metrics[k], g.threshold, g.direction));
+    P.push(gatePressure(f.metrics[k], g));
   }
   return P;
 }
@@ -210,7 +234,7 @@ function fnMetricUnits(metricKey) {
     if (!g) continue;
     for (const fn of f.functions || []) {
       const v = fn.metrics[metricKey];
-      if (v != null) P.push(pressure(v, g.threshold, g.direction));
+      if (v != null) P.push(gatePressure(v, g));
     }
   }
   return P;
@@ -219,7 +243,7 @@ function fnMetricUnits(metricKey) {
 function locUnits() {
   return files.map((f) => {
     const g = gateFor("lines_of_code", f.language);
-    if (g && f.metrics.lines_of_code != null) return pressure(f.metrics.lines_of_code, g.threshold, g.direction);
+    if (g && f.metrics.lines_of_code != null) return gatePressure(f.metrics.lines_of_code, g);
     if (f.metrics.source_lines_of_code == null) return null;
     return pressure(f.metrics.source_lines_of_code, SOFT.source_lines_of_code, "max");
   });
@@ -270,9 +294,36 @@ function measuredCategories() {
 }
 const MEASURED = measuredCategories();
 function hasData(catId) { return MEASURED.has(catId); }
+const INFORMATIONAL_FUNCTION_METRICS = new Set([
+  "halstead_volume", "halstead_difficulty", "halstead_effort", "halstead_time", "halstead_bugs",
+]);
+function configuredCategoryUnits(catId) {
+  const P = [];
+  const add = (metrics, lookup, scoped = false) => {
+    for (const [key, value] of Object.entries(metrics)) {
+      if (categoryOf(key) !== catId || (scoped && INFORMATIONAL_FUNCTION_METRICS.has(key))) continue;
+      const gate = lookup(key);
+      if (gate && value != null) P.push(gatePressure(value, gate));
+    }
+  };
+  for (const f of files) {
+    const lookup = (key) => gateFor(key, f.language);
+    add(f.metrics, lookup);
+    for (const row of [...(f.functions || []), ...(f.classes || [])]) add(row.metrics, lookup, true);
+  }
+  for (const row of project) {
+    for (const metric of row.metrics || []) {
+      add({ [metric.type]: metric.value }, (key) => gateFromComparison(DATA.gates?.project?.[key]));
+    }
+  }
+  return P;
+}
 function computeHealth() {
   const out = {};
-  for (const c of CATS) out[c.id] = categoryHealth(UNIT_FN[c.id] ? UNIT_FN[c.id]() : []);
+  for (const c of CATS) {
+    const configured = configuredCategoryUnits(c.id);
+    out[c.id] = categoryHealth(configured.length ? configured : UNIT_FN[c.id] ? UNIT_FN[c.id]() : []);
+  }
   return out;
 }
 const HEALTH = computeHealth();

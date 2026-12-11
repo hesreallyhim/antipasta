@@ -35,7 +35,7 @@ Thresholds are opt-in. Rows are informational until an `import_graph` block exis
 
 Clone detection uses pydry, the project's companion engine (PyPI package `pydry-cli`, import name `pydry`). It finds exact structural duplicates after syntax-tree normalization, that is, Type-2 clones where local names and constants can be normalized away.
 
-Unlike the other derivers, this one runs only when a `duplication` block is present in configuration. pydry re-parses the tree on every run, so the default command path does not pay for it. The block's keys:
+Unlike the other derivers, this one runs only when a `duplication` block is present in configuration. Only the selected, successfully analyzed Python files are re-parsed on each run and passed to pydry as explicit function profiles; it does not scan the root again. File selections and exclusions therefore apply to clone detection as well. The default command path does not pay for this optional pass. The block's keys:
 
 - `min_count` (default 2): the smallest clone group that is reported.
 - `min_statements` (default 2): bodies with fewer statements never form a clone group.
