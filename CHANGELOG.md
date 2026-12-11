@@ -36,12 +36,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Metric configuration presets (`config generate --preset`).
 * Module dependency graph in the snapshot and in the dashboard's SOLID focus.
 * JavaScript and TypeScript coverage for line counts and cyclomatic complexity through lizard.
-* A headless Chromium smoke test for the dashboard (skipped when no browser is available).
+* Dashboard browser tests use an isolated Playwright headless shell. They are opt-in locally (`make test-browser`) and required in CI.
 * A `focus` setting: `focus: [loc, complexity]` in the configuration, or `--focus ID` (repeatable) for one run, limits the table and the dashboard to those metric categories. The snapshot records the selection; the dashboard also reads it from the URL hash and remembers it in local storage.
 
 ### Changed
-
-* Dashboard browser tests are opt-in locally (`make test-browser`) and use an isolated Playwright headless shell. CI provisions the browser and requires those tests; ordinary tests never discover or launch installed Chrome. Lint validation no longer auto-fixes files.
 
 * Report files are published atomically by the CLI, including when invoked outside the Antipasta repository. Failed analysis or report writing preserves the previous output; browser opening and baseline filenames use the final output path.
 

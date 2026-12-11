@@ -2,10 +2,6 @@
 
 Informal, and in rough order of payoff. The product focus is a dashboard that stays current in any project using Antipasta: run that project’s checks, regenerate the HTML report, and inspect LOC and complexity changes in the browser. Stabilize the reporting-only model and its breaking changes before expanding the metric set.
 
-## Stabilization release
-
-The next release targets **2.0.0** because the reporting CLI, configuration, exit-status contract, and MI removal break 1.x compatibility. Release Please owns the version bump. See [the migration guide](migration-2.0.md) and [stabilization verification](stabilization-review.md). Complete that work before expanding the metric set.
-
 ## JavaScript and TypeScript toward parity
 
 The structural rows and the whole project layer (import graph, class registry) already work for JavaScript. What is missing is what the report is built around: thresholds. JavaScript has one default gate (cyclomatic) where Python has five, so a JavaScript project gets an overview with little to say.

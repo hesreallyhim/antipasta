@@ -50,7 +50,7 @@ Run the test suite without launching a browser:
 make test
 ```
 
-Dashboard browser tests are explicit: `make install-browser` installs the optional Playwright dependency and its dedicated Chromium headless shell, then `make test-browser` runs them in isolated browser contexts. Ordinary `make test`, coverage runs, and commit hooks skip browser tests; they never discover or launch your installed Chrome. An explicit browser run fails if setup is missing, times out, or the page fails. CI installs the headless shell and requires this lane before its build succeeds. See [Playwright's headless-shell documentation](https://playwright.dev/python/docs/browsers#chromium-headless-shell).
+For dashboard browser tests, run `make install-browser` once, then `make test-browser`. These use Playwright's dedicated Chromium headless shell; ordinary test and coverage runs skip them. Explicit browser runs require that setup, and CI runs them before building the package.
 
 Python 3.11 and 3.12 are the currently verified support baseline. The package permits newer Python versions, but they are not yet part of the supported CI matrix. Node.js 24 is used for JavaScript scoring-contract tests; CI requires Node, while local runs skip those tests when it is absent.
 
@@ -121,5 +121,7 @@ make check-ci
 ```
 
 Then review the Release Please PR, confirm the version and changelog are correct, merge it, and monitor the `Publish to PyPI` workflow. For a packaging smoke test before a production release, use the manual `Publish to PyPI` workflow with the `testpypi` target.
+
+The publishing workflow checks source and distribution versions against the tested commit, exercises the installed wheel outside the checkout, and verifies that the published wheel matches the tested artifact. Manual production dispatch requires a matching version tag. Before the first release, confirm release-app credentials, environment approvals, and trusted-publisher settings with a TestPyPI rehearsal.
 
 The older local upload flow is not the preferred path. Avoid publishing directly from a workstation unless the automated release pipeline is unavailable and the reason is documented in the release notes or follow-up issue.

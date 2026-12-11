@@ -47,6 +47,6 @@ The treemap node table is built in Python rather than in the browser because the
 - tolerant: every key is read with a default, non-numeric metric values are skipped, and entries without a `path` are ignored, so a best-effort diff is produced even across schema drift;
 - compatible with historical data: old snapshots containing the retired maintainability index remain readable. New analyses omit it; its disappearance does not count as an improvement or a resolved violation. Comparing two historical MI values retains their original direction, but the current dashboard omits MI from its views and scoring.
 
-The per-function score that ranks regressions is the maximum of cyclomatic and cognitive complexity, the same ranking `--top` uses.
+Baseline ranking covers function complexity and file measurements; it does not rank project-level changes such as dependency cycles. The per-function score is the maximum of cyclomatic and cognitive complexity, the same ranking `--top` uses.
 
 Functions with unique qualified names are matched across line shifts. Repeated names, such as two test callbacks with the same title, require matching source positions; if those declarations move, the comparison reports additions/removals rather than guessing which callback changed. Legacy bare violation names are assigned only when their source position or sole matching subject resolves ownership.
