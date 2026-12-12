@@ -35,7 +35,7 @@ dependencies = [
     "radon>=6.0.0",
     "complexipy>=3.3.0",
     "lizard>=1.17",
-    "pydantic>=2.5.0",
+    "pydantic>=2.14.4",
     "pyyaml>=6.0",
     "pathspec>=1.1.1",
     # PyPI package is pydry-cli; import module is pydry.
@@ -50,7 +50,7 @@ dependencies = [
 [project.optional-dependencies]
 browser = ["playwright>=1.56"]
 dev = [
-    "pytest>=7.4.0",
+    "pytest>=9.2.0",
     "pytest-cov>=4.1.0",
     "pytest-testmon>=2.0.20",
     "ruff>=0.15.20",
