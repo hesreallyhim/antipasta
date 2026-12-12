@@ -5,6 +5,23 @@ All notable changes to antipasta will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0](https://github.com/hesreallyhim/antipasta/compare/v1.2.0...v2.0.0) (2026-12-12)
+
+
+### Features
+
+* retire MI dashboard ([#7](https://github.com/hesreallyhim/antipasta/issues/7)) ([39c5c66](https://github.com/hesreallyhim/antipasta/commit/39c5c66a92dc2cbc6a433f5c47d030d6e49bdabb))
+
+
+### Bug Fixes
+
+* multiple fixes to application logic ([#16](https://github.com/hesreallyhim/antipasta/issues/16)) ([c962f95](https://github.com/hesreallyhim/antipasta/commit/c962f9592a9ddbec74fe2548eb327da9e084f70c))
+
+
+### Miscellaneous Chores
+
+* **deps:** bump the github-actions group across 1 directory with 4 updates ([#17](https://github.com/hesreallyhim/antipasta/issues/17)) ([c4d519c](https://github.com/hesreallyhim/antipasta/commit/c4d519c0bb87e6e8b85c8184d26ca6d94397bcfa))
+
 ## [Unreleased]
 
 ### Breaking
