@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "antipasta"
-version = "1.2.0"
+version = "2.0.0"
 description = "A code quality library that goes beyond complexity and line-counts, covering readability, SOLID principles, version-control, and more"
 readme = "README.md"
 requires-python = ">=3.11"
