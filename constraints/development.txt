@@ -58,4 +58,4 @@ types-pyyaml==6.0.12.20261206
 typing-extensions==4.16.0
 typing-inspection==0.4.5
 virtualenv==21.6.0
-wheel-filename==1.4.2
+wheel-filename==2.1.0
