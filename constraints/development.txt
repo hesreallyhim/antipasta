@@ -13,7 +13,7 @@ colorama==0.4.6
 complexipy==9.0.0
 coverage==7.10.7
 distlib==0.4.3
-filelock==3.29.6
+filelock==4.5.1
 greenlet==3.5.6
 identify==2.6.19
 iniconfig==2.1.0
