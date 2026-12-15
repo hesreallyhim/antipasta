@@ -5,7 +5,7 @@ annotated-types==0.7.0
 ast-serialize==0.6.0
 attrs==26.1.0
 build==1.5.1
-cachetools==7.1.4
+cachetools==8.0.5
 cfgv==3.5.0
 check-wheel-contents==0.6.3
 click==8.3.0
