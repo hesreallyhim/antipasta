@@ -31,16 +31,16 @@ classifiers = [
 ]
 
 dependencies = [
-    "packaging>=24.0",
+    "packaging>=26.4",
     "radon>=6.0.0",
     "complexipy>=9.0.0",
-    "lizard>=1.17",
+    "lizard>=1.26.2",
     "pydantic>=2.14.4",
-    "pyyaml>=6.0",
+    "pyyaml>=6.0.5",
     "pathspec>=1.1.1",
     # PyPI package is pydry-cli; import module is pydry.
     "pydry-cli>=0.1.0",
-    "click>=8.1.0",
+    "click>=8.5.1",
     # 0.26.0 returns wrong start points and crashes on larger files with these grammars.
     "tree-sitter>=0.27.0,<0.28",
     "tree-sitter-javascript>=0.25.0",
@@ -48,15 +48,15 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-browser = ["playwright>=1.56"]
+browser = ["playwright>=1.66.1"]
 dev = [
     "pytest>=9.2.0",
-    "pytest-cov>=4.1.0",
+    "pytest-cov>=7.1.0",
     "pytest-testmon>=2.0.20",
-    "ruff>=0.15.20",
-    "mypy>=2.1.0",
-    "tox>=4.56.2",
-    "pre-commit>=4.5.0",
+    "ruff>=0.17.8",
+    "mypy>=2.5.0",
+    "tox>=4.71.0",
+    "pre-commit>=4.7.0",
     "types-PyYAML>=6.0.12.20261206",
 ]
 
